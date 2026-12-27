@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { PageHeader } from "@/components/clinical/PageHeader";
 import { PaymentRailSelector } from "@/components/clinical/PaymentRailSelector";
 import { defaultPaymentRail, type PaymentRailId } from "@/lib/paymentRails";
@@ -85,16 +86,16 @@ const PreConsultationForm = () => {
 
             <div className="space-y-2">
               <Label htmlFor="pre-urgency">Urgency level</Label>
-              <select
-                id="pre-urgency"
+              <CustomSelect
+                options={[
+                  { value: "low", label: "Low — routine follow-up" },
+                  { value: "moderate", label: "Moderate — review within the hour" },
+                  { value: "high", label: "High — urgent clinician attention needed" },
+                ]}
                 value={urgency}
-                onChange={(e) => setUrgency(e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="low">Low — routine follow-up</option>
-                <option value="moderate">Moderate — review within the hour</option>
-                <option value="high">High — urgent clinician attention needed</option>
-              </select>
+                onChange={setUrgency}
+                placeholder="Select urgency level"
+              />
             </div>
 
             <div className="space-y-2.5">

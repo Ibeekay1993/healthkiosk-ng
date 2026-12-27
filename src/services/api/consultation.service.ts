@@ -22,6 +22,11 @@ export type ConsultationStatus =
   | 'completed'
   | 'cancelled';
 
+export interface AiTranscriptEntry {
+  role: 'user' | 'model';
+  content: string;
+}
+
 export interface LoadedConsultation {
   id: string;
   patientId?: string;
@@ -32,6 +37,8 @@ export interface LoadedConsultation {
   doctorInfo: { name: string; specialty: string } | null;
   stage: ConsultationStage;
   messages: ConsultationMessage[];
+  aiSummary: string | null;
+  aiTranscript: AiTranscriptEntry[];
 }
 
 const UUID_REGEX =
@@ -73,6 +80,8 @@ export const ConsultationService = {
       status: string | null;
       symptoms: string | null;
       payment_method: string | null;
+      chat_transcript?: unknown;
+      ai_triage_result?: { summary?: string | null; recommendedSpecialty?: string | null } | null;
       patients?: { full_name?: string | null } | null;
       doctors?: { full_name?: string | null; specialization?: string | null } | null;
     };
@@ -87,24 +96,49 @@ export const ConsultationService = {
       .order('created_at', { ascending: true })
       .limit(100);
 
-    const messages: ConsultationMessage[] = (historyRows || []).map((row) => ({
-      id: row.id,
-      text: row.message,
-      sender:
-        row.sender_type === 'doctor' || row.sender_type === 'patient'
-          ? row.sender_type
-          : 'ai',
-      timestamp: row.created_at ? new Date(row.created_at) : new Date(),
-    }));
+    const rawTranscript: AiTranscriptEntry[] = Array.isArray(c.chat_transcript)
+      ? (c.chat_transcript as Array<{ role?: string; content?: string }>)
+          .filter((item) => typeof item?.content === 'string' && item.content.trim().length > 0)
+          .map((item) => ({
+            role: item.role === 'user' || item.role === 'patient' ? 'user' : 'model',
+            content: String(item.content),
+          }))
+      : [];
 
-    if (c.symptoms) {
-      messages.unshift({
-        id: `summary-${c.id}`,
-        text: `Clinical intake summary: ${c.symptoms}`,
-        sender: 'ai',
-        timestamp: new Date(),
-      });
-    }
+    const aiRows: AiTranscriptEntry[] = (historyRows || [])
+      .filter((row) => row.sender_type === 'ai' || row.sender_type === 'assistant')
+      .map((row) => ({ role: 'model' as const, content: row.message }));
+
+    const isDoctorOrQueued =
+      isDoctorUser || status === 'awaiting_doctor' || status === 'in_progress' || status === 'completed';
+
+    const messages: ConsultationMessage[] = (historyRows || [])
+      .filter((row) =>
+        isDoctorOrQueued
+          ? row.sender_type === 'doctor' || row.sender_type === 'patient'
+          : true,
+      )
+      .map((row) => ({
+        id: row.id,
+        text: row.message,
+        sender:
+          row.sender_type === 'doctor' || row.sender_type === 'patient'
+            ? row.sender_type
+            : 'ai',
+        timestamp: row.created_at ? new Date(row.created_at) : new Date(),
+      }));
+
+    const aiTranscript: AiTranscriptEntry[] =
+      rawTranscript.length > 0
+        ? rawTranscript
+        : isDoctorOrQueued && aiRows.length > 0
+          ? (historyRows || []).map((row) => ({
+              role: row.sender_type === 'patient' ? 'user' : 'model',
+              content: row.message,
+            }))
+          : [];
+
+    const aiSummary = c.ai_triage_result?.summary || c.symptoms || null;
 
     return {
       id: c.id,
@@ -121,6 +155,8 @@ export const ConsultationService = {
         : null,
       stage,
       messages,
+      aiSummary,
+      aiTranscript,
     };
   },
 

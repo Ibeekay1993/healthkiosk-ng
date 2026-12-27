@@ -148,6 +148,18 @@ const Onboarding: React.FC = () => {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
+  const handlePatchFields = (patch: Partial<OnboardingFormState>) => {
+    setFormData((prev) => ({ ...prev, ...patch }));
+    const keys = Object.keys(patch);
+    if (keys.some((k) => errors[k])) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        for (const k of keys) delete next[k];
+        return next;
+      });
+    }
+  };
+
   const handleDocumentUpload = async (field: string, file: File | null) => {
     if (!file) {
       setVerificationDocuments((prev) => {
@@ -264,6 +276,7 @@ const Onboarding: React.FC = () => {
           }}
           onChange={handleChange}
           onSelectChange={handleSelectChange}
+          onPatchFields={handlePatchFields}
           onUpload={(field, file) => void handleDocumentUpload(field, file)}
         />
       </Card>

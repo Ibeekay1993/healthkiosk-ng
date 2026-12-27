@@ -166,6 +166,8 @@ const Consultation = () => {
         doctorInfo={session.doctorInfo}
         patientName={session.patientName}
         messages={session.messages}
+        aiSummary={session.aiSummary}
+        aiTranscript={session.aiTranscript}
         input={session.input}
         isLoading={session.isLoading}
         messagesEndRef={session.messagesEndRef}

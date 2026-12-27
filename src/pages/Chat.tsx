@@ -8,9 +8,25 @@ import { getHealthConsultation } from '@/services/geminiService';
 import { ConsultationService, isUuid } from '@/services/api/consultation.service';
 import { defaultPaymentRail } from '@/lib/paymentRails';
 import { Button } from '@/components/ui/button';
-import { User, Bot, Send, Phone, RotateCcw } from 'lucide-react';
+import { User, Bot, Send, Phone, RotateCcw, History, Stethoscope } from 'lucide-react';
 import ConsultationModal from '@/components/ConsultationModal';
 import { useToast } from '@/hooks/use-toast';
+
+interface ChatSessionItem {
+  id: string;
+  symptoms: string | null;
+  status: string | null;
+  created_at: string;
+}
+
+const SESSION_STATUS_LABELS: Record<string, string> = {
+  pending: 'AI triage',
+  awaiting_doctor: 'In doctor queue',
+  in_progress: 'With doctor',
+  awaiting_patient_confirmation: 'Confirming visit',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
 
 const WELCOME_MESSAGE: Message = {
   id: 'welcome',
@@ -43,6 +59,8 @@ const ChatPage: React.FC = () => {
   const [escalated, setEscalated] = useState(false);
   const [patientId, setPatientId] = useState<string | null>(null);
   const [consultationId, setConsultationId] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<ChatSessionItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [prefilledData, setPrefilledData] = useState({ primaryComplaint: '', symptoms: '' });
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -50,6 +68,49 @@ const ChatPage: React.FC = () => {
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, isSending]);
+
+  const loadSessionMessages = useCallback(async (session: ChatSessionItem) => {
+    setConsultationId(session.id);
+    setEscalated(
+      session.status === 'awaiting_doctor' ||
+        session.status === 'in_progress' ||
+        session.status === 'awaiting_patient_confirmation' ||
+        session.status === 'completed',
+    );
+    const { data: savedRows } = await supabase
+      .from('chat_messages')
+      .select('id, sender_type, message, created_at')
+      .eq('consultation_id', session.id)
+      .order('created_at', { ascending: true })
+      .limit(100);
+
+    if (savedRows && savedRows.length > 0) {
+      const hydrated: Message[] = savedRows
+        .filter((row) => row.sender_type !== 'doctor')
+        .map((row) => ({
+          id: row.id,
+          role: row.sender_type === 'patient' ? 'user' : 'model',
+          content: row.message,
+          timestamp: row.created_at ? new Date(row.created_at) : new Date(),
+        }));
+      setMessages(hydrated.length > 0 ? [WELCOME_MESSAGE, ...hydrated] : [WELCOME_MESSAGE]);
+    } else {
+      setMessages([WELCOME_MESSAGE]);
+    }
+    setShowHistory(false);
+  }, []);
+
+  const refreshSessions = useCallback(async (resolvedPatientId: string) => {
+    const { data } = await supabase
+      .from('consultations')
+      .select('id, symptoms, status, created_at')
+      .eq('patient_id', resolvedPatientId)
+      .order('created_at', { ascending: false })
+      .limit(12);
+    const list = (data || []) as ChatSessionItem[];
+    setSessions(list);
+    return list;
+  }, []);
 
   useEffect(() => {
     if (authLoading || !user?.id) return;
@@ -66,16 +127,12 @@ const ChatPage: React.FC = () => {
         setPatientId(resolvedPatientId);
 
         if (resolvedPatientId) {
-          const { data: latestConsult } = await supabase
-            .from('consultations')
-            .select('id, status')
-            .eq('patient_id', resolvedPatientId)
-            .in('status', ['pending', 'awaiting_doctor', 'in_progress'])
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
+          const list = await refreshSessions(resolvedPatientId);
           if (!active) return;
+
+          const latestConsult = list.find((s) =>
+            ['pending', 'awaiting_doctor', 'in_progress'].includes(s.status || ''),
+          );
 
           if (latestConsult?.id) {
             setConsultationId(latestConsult.id);
@@ -93,13 +150,15 @@ const ChatPage: React.FC = () => {
             if (!active) return;
 
             if (savedRows && savedRows.length > 0) {
-              const hydrated: Message[] = savedRows.map((row) => ({
-                id: row.id,
-                role: row.sender_type === 'patient' ? 'user' : 'model',
-                content: row.message,
-                timestamp: row.created_at ? new Date(row.created_at) : new Date(),
-              }));
-              setMessages([WELCOME_MESSAGE, ...hydrated]);
+              const hydrated: Message[] = savedRows
+                .filter((row) => row.sender_type !== 'doctor')
+                .map((row) => ({
+                  id: row.id,
+                  role: row.sender_type === 'patient' ? 'user' : 'model',
+                  content: row.message,
+                  timestamp: row.created_at ? new Date(row.created_at) : new Date(),
+                }));
+              setMessages(hydrated.length > 0 ? [WELCOME_MESSAGE, ...hydrated] : [WELCOME_MESSAGE]);
               return;
             }
           }
@@ -117,7 +176,7 @@ const ChatPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [user?.id, user?.email, profile?.full_name, authLoading]);
+  }, [user?.id, user?.email, profile?.full_name, authLoading, refreshSessions]);
 
   const ensureConsultationId = useCallback(async (): Promise<string | null> => {
     if (isUuid(consultationId)) return consultationId;
@@ -162,8 +221,10 @@ const ChatPage: React.FC = () => {
       });
       setConsultationId(created?.id || null);
       setEscalated(false);
+      setShowHistory(false);
       setMessages([WELCOME_MESSAGE]);
-      toast({ title: 'New session started', description: 'Your previous chat remains in Health records.' });
+      void refreshSessions(patientId);
+      toast({ title: 'New session started', description: 'Your previous chat is saved under History.' });
     } catch {
       toast({ title: 'Could not reset chat', variant: 'destructive' });
     } finally {
@@ -222,6 +283,7 @@ const ChatPage: React.FC = () => {
       }
 
       setEscalated(true);
+      if (patientId) void refreshSessions(patientId);
       toast({ title: 'Doctor queue updated', description: 'You have been added to the consultation queue.' });
     } catch (error) {
       console.error('Escalation error:', error);
@@ -344,10 +406,21 @@ const ChatPage: React.FC = () => {
           <div>
             <h1 className="text-base font-medium text-foreground">AI symptom check</h1>
             <p className="text-xs text-muted-foreground">
-              Saved to your health record so refreshing never clears your chat.
+              Saved separately from your live doctor consultation room.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {sessions.length > 0 && (
+              <Button
+                size="sm"
+                variant={showHistory ? 'secondary' : 'ghost'}
+                onClick={() => setShowHistory((v) => !v)}
+                className="shrink-0 text-[#263840]"
+              >
+                <History size={14} className="mr-1.5" strokeWidth={1.6} />
+                History ({sessions.length})
+              </Button>
+            )}
             {messages.length > 1 && (
               <Button
                 size="sm"
@@ -373,6 +446,62 @@ const ChatPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        {showHistory && (
+          <div className="max-h-52 overflow-y-auto border-b border-[#B7CCD3] bg-[#F4F8F9] p-3">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <p className="text-xs font-medium text-[#0C1A21]">Saved AI triage sessions</p>
+              <button
+                type="button"
+                onClick={() => setShowHistory(false)}
+                className="text-xs text-[#465A63] hover:text-[#0C1A21]"
+              >
+                Close
+              </button>
+            </div>
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {sessions.map((s) => {
+                const isActive = s.id === consultationId;
+                const statusLabel = SESSION_STATUS_LABELS[s.status || 'pending'] || 'Saved';
+                const isDoctorRoom =
+                  s.status === 'awaiting_doctor' ||
+                  s.status === 'in_progress' ||
+                  s.status === 'awaiting_patient_confirmation' ||
+                  s.status === 'completed';
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => void loadSessionMessages(s)}
+                    className={`flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                      isActive
+                        ? 'border-[#0B5F73] bg-white'
+                        : 'border-[#B7CCD3] bg-white/80 hover:border-[#0B5F73] hover:bg-white'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-[#0C1A21]">
+                        {s.symptoms?.trim() || 'Symptom check'}
+                      </span>
+                      <span className="mt-0.5 block font-mono text-[11px] text-[#465A63]">
+                        {new Date(s.created_at).toLocaleDateString('en-NG', {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#0B5F73]">
+                      {isDoctorRoom && <Stethoscope size={12} strokeWidth={1.6} />}
+                      {statusLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto bg-background/60 p-5">
           {messages.map((msg) => (

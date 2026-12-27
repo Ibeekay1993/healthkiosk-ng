@@ -205,6 +205,108 @@ async function handleAssetDownload(request: Request, url: URL): Promise<Response
   return assetResponse;
 }
 
+interface NominatimAddress {
+  house_number?: string;
+  road?: string;
+  pedestrian?: string;
+  neighbourhood?: string;
+  suburb?: string;
+  quarter?: string;
+  city_district?: string;
+  village?: string;
+  town?: string;
+  city?: string;
+  county?: string;
+  state?: string;
+}
+
+interface NominatimItem {
+  lat?: string;
+  lon?: string;
+  display_name?: string;
+  address?: NominatimAddress;
+}
+
+function formatGeocodeItem(item: NominatimItem) {
+  const a = item.address || {};
+  const roadLine = [a.house_number, a.road || a.pedestrian].filter(Boolean).join(" ").trim();
+  const neighbourhood = a.neighbourhood || a.suburb || a.quarter || a.village || "";
+  const city = a.city || a.town || a.city_district || a.county || "";
+  const state = (a.state || "").replace(/\s+State$/i, "").trim();
+
+  const street = [roadLine, neighbourhood].filter(Boolean).join(", ") ||
+    (item.display_name || "").split(",").slice(0, 2).join(",").trim();
+  const area = [city, state].filter(Boolean).join(", ");
+  const lat = Number(item.lat);
+  const lon = Number(item.lon);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !street) return null;
+  return {
+    label: item.display_name || [street, area].filter(Boolean).join(", "),
+    street,
+    area,
+    state,
+    lat: Number(lat.toFixed(6)),
+    lon: Number(lon.toFixed(6)),
+  };
+}
+
+async function handleGeocode(request: Request, url: URL): Promise<Response> {
+  if (request.method !== "GET") {
+    return Response.json({ error: "Method not allowed" }, { status: 405 });
+  }
+
+  const latParam = url.searchParams.get("lat");
+  const lonParam = url.searchParams.get("lon");
+  const qParam = (url.searchParams.get("q") || "").trim();
+  const lgaParam = (url.searchParams.get("lga") || "").trim();
+  const stateParam = (url.searchParams.get("state") || "").trim();
+
+  const nominatimHeaders = {
+    "User-Agent": "HealthKioskNG/1.0 (+https://healthkiosk.claimspilot.online)",
+    "Accept-Language": "en",
+  };
+
+  let targetUrl: string;
+  if (latParam !== null && lonParam !== null) {
+    const lat = Number(latParam);
+    const lon = Number(lonParam);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      return Response.json({ results: [] }, { status: 400 });
+    }
+    targetUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1&zoom=18`;
+  } else {
+    if (qParam.length < 3 || qParam.length > 160) {
+      return Response.json({ results: [] });
+    }
+    const query = [qParam, lgaParam, stateParam, "Nigeria"].filter(Boolean).join(", ");
+    targetUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ng&addressdetails=1&limit=5&q=${encodeURIComponent(query)}`;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(targetUrl, {
+      headers: nominatimHeaders,
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return Response.json({ results: [] }, { status: 502 });
+    }
+    const raw = (await res.json()) as NominatimItem | NominatimItem[];
+    const list = Array.isArray(raw) ? raw : [raw];
+    const results = list.map(formatGeocodeItem).filter((item): item is NonNullable<typeof item> => item !== null);
+    return Response.json(
+      { results },
+      { headers: { "Cache-Control": "private, max-age=300", ...SECURITY_HEADERS } },
+    );
+  } catch {
+    return Response.json({ results: [] }, { status: 504 });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -212,6 +314,10 @@ export default {
     try {
       if (url.pathname === "/api/health") {
         return Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
+      }
+
+      if (url.pathname === "/api/geocode") {
+        return await handleGeocode(request, url);
       }
 
       if (url.pathname === "/api/supabase" || url.pathname.startsWith("/api/supabase/")) {

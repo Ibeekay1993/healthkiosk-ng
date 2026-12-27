@@ -1,5 +1,6 @@
 import React from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { StreetAddressField, type GeocodeResult } from "@/components/location/StreetAddressField";
 import { DOCTOR_SPECIALTIES } from "@/constants";
 import type {
   OnboardingFormState,
@@ -17,7 +18,9 @@ import {
 } from "lucide-react";
 import {
   BLOOD_GROUPS,
+  GENDER_OPTIONS,
   GENOTYPES,
+  KIOSK_SITE_TYPES,
   NIGERIAN_STATES,
   VEHICLE_TYPES,
   fieldClass,
@@ -39,6 +42,7 @@ interface OnboardingRoleStepsProps {
   navProps: OnboardingNavProps;
   onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
   onSelectChange: (name: string, value: string) => void;
+  onPatchFields: (patch: Partial<OnboardingFormState>) => void;
   onUpload: (field: string, file: File | null) => void;
 }
 
@@ -52,6 +56,7 @@ export function OnboardingRoleSteps({
   navProps,
   onChange,
   onSelectChange,
+  onPatchFields,
   onUpload,
 }: OnboardingRoleStepsProps) {
   const [editingIdentity, setEditingIdentity] = React.useState(false);
@@ -114,16 +119,38 @@ export function OnboardingRoleSteps({
             <input type="date" name="date_of_birth" value={formData.date_of_birth || ""} onChange={onChange} className={fieldClass(!!errors.date_of_birth)} />
           </FormField>
           <FormField label="Gender" error={errors.gender}>
-            <select name="gender" value={formData.gender || ""} onChange={onChange} className={fieldClass(!!errors.gender)}>
-              <option value="">Select gender</option>
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </select>
+            <CustomSelect
+              options={GENDER_OPTIONS}
+              value={formData.gender || ""}
+              onChange={(val) => onSelectChange("gender", val)}
+              placeholder="Select gender"
+              error={!!errors.gender}
+            />
           </FormField>
         </div>
-        <FormField label="Street address" error={errors.address}>
-          <input name="address" placeholder="Street address" value={formData.address || ""} onChange={onChange} className={fieldClass(!!errors.address)} />
-        </FormField>
+        <StreetAddressField
+          address={formData.address || ""}
+          landmark={formData.landmark || ""}
+          latitude={formData.latitude}
+          longitude={formData.longitude}
+          stateHint={formData.state}
+          lgaHint={formData.lga}
+          hasError={!!errors.address}
+          onAddressChange={(val) => onPatchFields({ address: val })}
+          onLandmarkChange={(val) => onPatchFields({ landmark: val })}
+          onCoordinatesChange={(coords) => onPatchFields(coords)}
+          onLocationResolved={(res: GeocodeResult) => {
+            if (!formData.state && res.state) {
+              const matched = NIGERIAN_STATES.find(
+                (s) => s.toLowerCase() === res.state.toLowerCase(),
+              );
+              if (matched) onPatchFields({ state: matched });
+            }
+          }}
+        />
+        {errors.address && (
+          <p className="text-xs text-red-600">{errors.address}</p>
+        )}
         <NavButtons {...navProps} />
       </div>
     );
@@ -270,14 +297,12 @@ export function OnboardingRoleSteps({
           <input name="business_name" placeholder="Station name" value={formData.business_name || ""} onChange={onChange} className={fieldClass(!!errors.business_name)} />
         </FormField>
         <FormField label="Site category">
-          <select name="site_type" value={formData.site_type || ""} onChange={onChange} className={fieldClass(false)}>
-            <option value="">Select type</option>
-            <option value="Mall">Shopping complex</option>
-            <option value="Market">Market hub</option>
-            <option value="Hospital Entrance">Clinic entrance</option>
-            <option value="Community Center">Community center</option>
-            <option value="Other">Other</option>
-          </select>
+          <CustomSelect
+            options={KIOSK_SITE_TYPES}
+            value={formData.site_type || ""}
+            onChange={(val) => onSelectChange("site_type", val)}
+            placeholder="Select type"
+          />
         </FormField>
         <FormField label="Number of terminals">
           <input type="number" name="num_kiosks" placeholder="1" value={formData.num_kiosks || ""} onChange={onChange} className={fieldClass(false)} />

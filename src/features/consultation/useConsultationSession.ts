@@ -6,6 +6,7 @@ import { getHealthConsultation } from "@/services/geminiService";
 import {
   ConsultationService,
   isUuid,
+  type AiTranscriptEntry,
   type ConsultationMessage,
   type ConsultationStage,
   type ConsultationStatus,
@@ -70,6 +71,8 @@ export function useConsultationSession({
   const [selectedPaymentRail, setSelectedPaymentRail] = useState<PaymentRailId>(preferredPaymentMethod);
   const [isConfirmingDone, setIsConfirmingDone] = useState(false);
   const [isCompletingDoctor, setIsCompletingDoctor] = useState(false);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [aiTranscript, setAiTranscript] = useState<AiTranscriptEntry[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -84,12 +87,14 @@ export function useConsultationSession({
       setConsultationId(loaded.id);
       setConsultationStatus(loaded.status);
       setStage(loaded.stage);
+      setAiSummary(loaded.aiSummary);
+      setAiTranscript(loaded.aiTranscript);
       if (loaded.paymentMethod) setSelectedPaymentRail(loaded.paymentMethod);
       if (loaded.patientName) setPatientName(loaded.patientName);
       if (loaded.patientId) setPatientIdState(loaded.patientId);
       if (loaded.consultationFee !== undefined) setConsultationFee(loaded.consultationFee ?? null);
       if (loaded.doctorInfo) setDoctorInfo(loaded.doctorInfo);
-      if (loaded.messages.length > 0) setMessages(loaded.messages);
+      setMessages(loaded.messages);
     };
 
     const initialize = async () => {
@@ -472,6 +477,8 @@ export function useConsultationSession({
     consultationFee,
     consultationId,
     consultationStatus,
+    aiSummary,
+    aiTranscript,
     selectedPaymentRail,
     setSelectedPaymentRail,
     isConfirmingDone,

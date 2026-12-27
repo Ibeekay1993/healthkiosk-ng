@@ -13,6 +13,9 @@ export interface OnboardingFormState {
   last_name?: string;
   phone?: string;
   address?: string;
+  landmark?: string;
+  latitude?: number;
+  longitude?: number;
   state?: string;
   lga?: string;
   date_of_birth?: string;
@@ -63,12 +66,16 @@ export const OnboardingService = {
     const fullName = `${formData.first_name || ''} ${formData.last_name || ''}`.trim();
     const isPartner = PARTNER_ROLES.has(userRole);
 
+    const fullAddress = formData.landmark?.trim()
+      ? `${(formData.address || '').trim()} — Landmark: ${formData.landmark.trim()}`
+      : (formData.address || '').trim();
+
     const profileUpdate: Record<string, unknown> = {
       full_name: fullName,
       phone: formData.phone,
       date_of_birth: formData.date_of_birth,
       gender: formData.gender,
-      address: formData.address,
+      address: fullAddress,
       state: formData.state,
       lga: formData.lga,
       onboarding_completed: true,
@@ -97,6 +104,18 @@ export const OnboardingService = {
 
     const locationLabel = `${formData.lga || ''}, ${formData.state || ''}`.replace(/^,\s*|,\s*$/g, '');
 
+    // Best-effort save of optional precise dispatch fields (requires 20261227170000 migration).
+    if (
+      formData.landmark?.trim() ||
+      (typeof formData.latitude === 'number' && typeof formData.longitude === 'number')
+    ) {
+      const geoPayload: Record<string, unknown> = {};
+      if (formData.landmark?.trim()) geoPayload.landmark = formData.landmark.trim();
+      if (typeof formData.latitude === 'number') geoPayload.latitude = formData.latitude;
+      if (typeof formData.longitude === 'number') geoPayload.longitude = formData.longitude;
+      await supabase.from('profiles').update(geoPayload as never).eq('id', userId);
+    }
+
     if (userRole === 'Patient') {
       await supabase.from('patients').upsert(
         {
@@ -105,7 +124,7 @@ export const OnboardingService = {
           phone: formData.phone,
           date_of_birth: formData.date_of_birth,
           gender: formData.gender,
-          address: formData.address,
+          address: fullAddress,
           blood_group: formData.blood_group,
           genotype: formData.genotype,
           height_cm: formData.height_cm,
@@ -121,6 +140,17 @@ export const OnboardingService = {
         },
         { onConflict: 'user_id' },
       );
+
+      if (
+        formData.landmark?.trim() ||
+        (typeof formData.latitude === 'number' && typeof formData.longitude === 'number')
+      ) {
+        const geoPayload: Record<string, unknown> = {};
+        if (formData.landmark?.trim()) geoPayload.landmark = formData.landmark.trim();
+        if (typeof formData.latitude === 'number') geoPayload.latitude = formData.latitude;
+        if (typeof formData.longitude === 'number') geoPayload.longitude = formData.longitude;
+        await supabase.from('patients').update(geoPayload as never).eq('user_id', userId);
+      }
     } else if (userRole === 'Doctor') {
       await supabase.from('doctors').upsert(
         {
