@@ -1,0 +1,482 @@
+import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { getHealthConsultation } from "@/services/geminiService";
+import {
+  ConsultationService,
+  isUuid,
+  type ConsultationMessage,
+  type ConsultationStage,
+  type ConsultationStatus,
+} from "@/services/api/consultation.service";
+import { defaultPaymentRail, type PaymentRailId } from "@/lib/paymentRails";
+
+export interface UseConsultationSessionOptions {
+  requestedConsultationId: string | null;
+  prefillSummary: string;
+  urgency?: string;
+  preferredPaymentMethod?: PaymentRailId;
+  isDoctorUser: boolean;
+  initialUserId: string | null;
+  profileFullName?: string | null;
+}
+
+export function useConsultationSession({
+  requestedConsultationId,
+  prefillSummary,
+  urgency,
+  preferredPaymentMethod = defaultPaymentRail,
+  isDoctorUser,
+  initialUserId,
+  profileFullName,
+}: UseConsultationSessionOptions) {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  const [messages, setMessages] = useState<ConsultationMessage[]>(() => {
+    const initial: ConsultationMessage[] = [
+      {
+        id: "welcome",
+        text: isDoctorUser
+          ? "Consultation room ready. Reviewing patient intake and chat history."
+          : "Describe your symptoms to start intake triage, or tap Move to doctor anytime.",
+        sender: "ai",
+        timestamp: new Date(),
+      },
+    ];
+    if (prefillSummary && !isDoctorUser) {
+      initial.push({
+        id: "prefill",
+        text: `Pre-consultation notes:\n${prefillSummary}`,
+        sender: "ai",
+        timestamp: new Date(),
+      });
+    }
+    return initial;
+  });
+
+  const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
+  const [stage, setStage] = useState<ConsultationStage>(isDoctorUser ? "live-chat" : "ai-triage");
+  const [doctorInfo, setDoctorInfo] = useState<{ name: string; specialty?: string } | null>(null);
+  const [patientName, setPatientName] = useState<string>("Patient");
+  const [patientIdState, setPatientIdState] = useState<string | null>(null);
+  const [consultationFee, setConsultationFee] = useState<number | null>(null);
+  const [consultationId, setConsultationId] = useState<string | null>(requestedConsultationId);
+  const [userId, setUserId] = useState<string | null>(initialUserId);
+  const [consultationStatus, setConsultationStatus] = useState<ConsultationStatus>("pending");
+  const [selectedPaymentRail, setSelectedPaymentRail] = useState<PaymentRailId>(preferredPaymentMethod);
+  const [isConfirmingDone, setIsConfirmingDone] = useState(false);
+  const [isCompletingDoctor, setIsCompletingDoctor] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  useEffect(() => {
+    let active = true;
+
+    const applyLoaded = (loaded: NonNullable<Awaited<ReturnType<typeof ConsultationService.loadById>>>) => {
+      if (!active) return;
+      setConsultationId(loaded.id);
+      setConsultationStatus(loaded.status);
+      setStage(loaded.stage);
+      if (loaded.paymentMethod) setSelectedPaymentRail(loaded.paymentMethod);
+      if (loaded.patientName) setPatientName(loaded.patientName);
+      if (loaded.patientId) setPatientIdState(loaded.patientId);
+      if (loaded.consultationFee !== undefined) setConsultationFee(loaded.consultationFee ?? null);
+      if (loaded.doctorInfo) setDoctorInfo(loaded.doctorInfo);
+      if (loaded.messages.length > 0) setMessages(loaded.messages);
+    };
+
+    const initialize = async () => {
+      setInitializing(true);
+      try {
+        const {
+          data: { user: authUser },
+          error: authErr,
+        } = await supabase.auth.getUser();
+
+        if (authErr || !authUser) {
+          toast({
+            title: "Sign in required",
+            description: "Please sign in to access consultations.",
+            variant: "destructive",
+          });
+          navigate("/login");
+          return;
+        }
+        if (!active) return;
+        setUserId(authUser.id);
+
+        if (isUuid(requestedConsultationId)) {
+          const loaded = await ConsultationService.loadById(requestedConsultationId, isDoctorUser);
+          if (loaded) {
+            applyLoaded(loaded);
+            return;
+          }
+        }
+
+        if (isDoctorUser) {
+          const activeId = await ConsultationService.findDoctorActiveConsultationId(authUser.id);
+          if (activeId) {
+            const loaded = await ConsultationService.loadById(activeId, true);
+            if (loaded) {
+              applyLoaded(loaded);
+              return;
+            }
+          }
+          setStage("live-chat");
+          setMessages([
+            {
+              id: "doc-queue-notice",
+              text: "No active session selected. Claim a waiting patient from Doctor practice to open messaging.",
+              sender: "ai",
+              timestamp: new Date(),
+            },
+          ]);
+          return;
+        }
+
+        const fallbackName = profileFullName || authUser.email?.split("@")[0] || "Patient";
+        const patientId = await ConsultationService.resolveOrCreatePatientId(authUser.id, fallbackName);
+
+        if (!patientId) {
+          setConsultationId(`local-${Date.now()}`);
+          setConsultationStatus("pending");
+          return;
+        }
+
+        if (!prefillSummary) {
+          const openId = await ConsultationService.findOpenPatientConsultationId(patientId);
+          if (openId) {
+            const loaded = await ConsultationService.loadById(openId, false);
+            if (loaded) {
+              applyLoaded(loaded);
+              return;
+            }
+          }
+        }
+
+        const created = await ConsultationService.createPendingConsultation({
+          patientId,
+          symptoms: prefillSummary || null,
+          paymentMethod: preferredPaymentMethod,
+        });
+
+        setConsultationId(created?.id || `local-${Date.now()}`);
+        setConsultationStatus(created?.status || "pending");
+      } catch (err) {
+        console.warn("Consultation setup fallback:", err);
+        setConsultationId((prev) => prev || `local-${Date.now()}`);
+        setConsultationStatus("pending");
+      } finally {
+        if (active) setInitializing(false);
+      }
+    };
+
+    void initialize();
+    return () => {
+      active = false;
+    };
+  }, [requestedConsultationId, isDoctorUser, navigate, toast, prefillSummary, preferredPaymentMethod, profileFullName]);
+
+  useEffect(() => {
+    if (!isUuid(consultationId)) return;
+
+    const channel = supabase
+      .channel(`consultation-${consultationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "consultations",
+          filter: `id=eq.${consultationId}`,
+        },
+        (payload) => {
+          const updated = payload.new as Record<string, unknown>;
+          const nextStatus = (updated.status as ConsultationStatus) || "pending";
+          setConsultationStatus(nextStatus);
+          if (typeof updated.payment_method === "string") {
+            setSelectedPaymentRail(updated.payment_method as PaymentRailId);
+          }
+          if (nextStatus === "in_progress") {
+            setStage("live-chat");
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `joined-${Date.now()}`,
+                text: "A licensed physician joined the consultation room.",
+                sender: "ai",
+                timestamp: new Date(),
+              },
+            ]);
+          } else if (nextStatus === "awaiting_patient_confirmation") {
+            setStage("consultation-ended");
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `complete-${Date.now()}`,
+                text: "Doctor marked this consultation complete. Confirm below to release payment.",
+                sender: "ai",
+                timestamp: new Date(),
+              },
+            ]);
+          } else if (nextStatus === "completed" || updated.payment_status === "released") {
+            setStage("consultation-ended");
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "chat_messages",
+          filter: `consultation_id=eq.${consultationId}`,
+        },
+        (payload) => {
+          const msg = payload.new as {
+            id: string;
+            sender_id?: string | null;
+            sender_type?: string | null;
+            message: string;
+            created_at?: string | null;
+          };
+          if (msg.sender_id && msg.sender_id === userId) return;
+          const senderRole =
+            msg.sender_type === "doctor" || msg.sender_type === "patient" ? msg.sender_type : "ai";
+          setMessages((prev) =>
+            prev.some((m) => m.id === msg.id)
+              ? prev
+              : [
+                  ...prev,
+                  {
+                    id: msg.id,
+                    text: msg.message,
+                    sender: senderRole,
+                    timestamp: msg.created_at ? new Date(msg.created_at) : new Date(),
+                  },
+                ],
+          );
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [consultationId, userId]);
+
+  const handleDoctorHandoff = async (summary?: string, specialty = "General Physician") => {
+    setStage("doctor-assigned");
+    setConsultationStatus("awaiting_doctor");
+
+    const handoffText =
+      summary ||
+      prefillSummary ||
+      messages
+        .filter((m) => m.sender === "patient")
+        .map((m) => m.text)
+        .join("\n") ||
+      "Patient requested live doctor consultation.";
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `handoff-${Date.now()}`,
+        text: `Routing your intake to an available ${specialty}.`,
+        sender: "ai",
+        timestamp: new Date(),
+      },
+    ]);
+    setIsLoading(true);
+
+    try {
+      if (isUuid(consultationId)) {
+        const res = await ConsultationService.handoffToDoctor({
+          consultationId,
+          symptoms: handoffText,
+          specialty,
+          severity: urgency || "moderate",
+          paymentMethod: selectedPaymentRail,
+        });
+
+        if (res.doctorAssigned) {
+          setDoctorInfo({
+            name: res.doctorName || "Available Doctor",
+            specialty: res.specialty || specialty,
+          });
+          setConsultationStatus("in_progress");
+          setStage("live-chat");
+          toast({
+            title: "Physician connected",
+            description: `Dr. ${res.doctorName || "Available"} joined your room.`,
+          });
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `connected-${Date.now()}`,
+              text: `Connected with Dr. ${res.doctorName || "Available Clinician"}. You can message here or start video.`,
+              sender: "ai",
+              timestamp: new Date(),
+            },
+          ]);
+          return;
+        }
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `queued-${Date.now()}`,
+          text: "Your session is in the live doctor priority queue. A clinician will join shortly.",
+          sender: "ai",
+          timestamp: new Date(),
+        },
+      ]);
+      toast({ title: "Queued for doctor", description: "A verified clinician will join shortly." });
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `queued-fallback-${Date.now()}`,
+          text: "Added to queue for an available clinician.",
+          sender: "ai",
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSend = async () => {
+    const trimmed = input.trim();
+    if (!trimmed || isLoading) return;
+
+    const localSender: "patient" | "doctor" = isDoctorUser ? "doctor" : "patient";
+    setMessages((prev) => [
+      ...prev,
+      { id: `msg-${Date.now()}`, text: trimmed, sender: localSender, timestamp: new Date() },
+    ]);
+
+    const history = [
+      ...messages.map((m) => ({
+        role: m.sender === "patient" ? "user" : "assistant",
+        content: m.text,
+      })),
+      { role: "user", content: trimmed },
+    ];
+
+    setInput("");
+    setIsLoading(true);
+
+    if (isUuid(consultationId) && userId) {
+      await ConsultationService.saveMessage(consultationId, userId, localSender, trimmed);
+    }
+
+    if (!isDoctorUser && stage === "ai-triage") {
+      try {
+        const res = await getHealthConsultation(history, []);
+        setMessages((prev) => [
+          ...prev,
+          { id: `ai-${Date.now() + 1}`, text: res.text, sender: "ai", timestamp: new Date() },
+        ]);
+        if (res.isReadyForResolution) {
+          await handleDoctorHandoff(res.triageSummary || trimmed, res.recommendedSpecialty);
+        }
+      } catch {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `ai-err-${Date.now() + 1}`,
+            text: "Triage assistant temporarily unreachable. Tap Move to doctor above to enter the queue.",
+            sender: "ai",
+            timestamp: new Date(),
+          },
+        ]);
+      }
+    }
+
+    setIsLoading(false);
+  };
+
+  const handleDoctorComplete = async () => {
+    if (!isUuid(consultationId)) return;
+    setIsCompletingDoctor(true);
+    try {
+      await ConsultationService.markCompleteByDoctor(consultationId);
+      setConsultationStatus("awaiting_patient_confirmation");
+      setStage("consultation-ended");
+      toast({
+        title: "Marked complete",
+        description: "Waiting for patient confirmation to release payout.",
+      });
+    } catch (err: unknown) {
+      toast({
+        title: "Error",
+        description: err instanceof Error ? err.message : "Could not complete session.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCompletingDoctor(false);
+    }
+  };
+
+  const handleConfirmDone = async () => {
+    if (!isUuid(consultationId)) return;
+    setIsConfirmingDone(true);
+    try {
+      await ConsultationService.releasePaymentEscrow(consultationId, selectedPaymentRail);
+      setConsultationStatus("completed");
+      setStage("consultation-ended");
+      toast({ title: "Payment released", description: "Physician payout released." });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `payment-${Date.now()}`,
+          text: "Confirmed. Consultation closed and payment released.",
+          sender: "ai",
+          timestamp: new Date(),
+        },
+      ]);
+    } catch (err: unknown) {
+      toast({
+        title: "Could not release payment",
+        description: err instanceof Error ? err.message : "Please retry.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsConfirmingDone(false);
+    }
+  };
+
+  return {
+    messages,
+    input,
+    setInput,
+    isLoading,
+    initializing,
+    stage,
+    doctorInfo,
+    patientName,
+    patientIdState,
+    consultationFee,
+    consultationId,
+    consultationStatus,
+    selectedPaymentRail,
+    setSelectedPaymentRail,
+    isConfirmingDone,
+    isCompletingDoctor,
+    messagesEndRef,
+    handleDoctorHandoff,
+    handleSend,
+    handleDoctorComplete,
+    handleConfirmDone,
+  };
+}

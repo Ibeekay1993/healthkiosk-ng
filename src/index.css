@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * HealthKiosk NG Design Tokens
+ * High-contrast clinical palette tuned for outdoor & mobile legibility.
+ */
+@layer base {
+  :root {
+    --bg: #F4F8F9;
+    --auth-bg: #E6F0F2;
+    --surface: #FFFFFF;
+    --panel: #DDECEF;
+    --heading: #0C1A21;
+    --text: #263840;
+    --muted-ink: #465A63;
+    --brand: #0B5F73;
+    --line: #B7CCD3;
+    --input-line: #6F8A94;
+    --placeholder-ink: #5A6E77;
+
+    --background: 192 33% 97%;
+    --foreground: 200 47% 9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 200 47% 9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 200 47% 9%;
+
+    --primary: 192 83% 25%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 190 36% 90%;
+    --secondary-foreground: 198 25% 20%;
+
+    --muted: 190 36% 90%;
+    --muted-foreground: 199 17% 33%;
+
+    --accent: 190 36% 90%;
+    --accent-foreground: 192 83% 22%;
+
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 195 24% 77%;
+    --input: 196 15% 51%;
+    --ring: 192 83% 25%;
+
+    --radius: 0.625rem;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 198 25% 20%;
+    --sidebar-primary: 192 83% 25%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 190 36% 90%;
+    --sidebar-accent-foreground: 192 83% 22%;
+    --sidebar-border: 195 24% 77%;
+    --sidebar-ring: 192 83% 25%;
+
+    --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    min-height: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    @apply font-sans;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--heading);
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+  }
+
+  svg.lucide {
+    stroke-width: 1.5;
+    flex-shrink: 0;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .transition-clinical {
+    transition-property: color, background-color, border-color, opacity, transform;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

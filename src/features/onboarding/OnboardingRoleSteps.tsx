@@ -1,0 +1,313 @@
+import React from "react";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { DOCTOR_SPECIALTIES } from "@/constants";
+import type {
+  OnboardingFormState,
+  OnboardingUploadedDoc,
+} from "@/services/api/onboarding.service";
+import {
+  Building2,
+  FileText,
+  FlaskConical,
+  HeartPulse,
+  Shield,
+  Stethoscope,
+  Truck,
+  User,
+} from "lucide-react";
+import {
+  BLOOD_GROUPS,
+  GENOTYPES,
+  NIGERIAN_STATES,
+  VEHICLE_TYPES,
+  fieldClass,
+} from "@/features/onboarding/onboardingConstants";
+import {
+  FormField,
+  NavButtons,
+  VerificationDocumentUploads,
+  type OnboardingNavProps,
+} from "@/features/onboarding/OnboardingShared";
+
+interface OnboardingRoleStepsProps {
+  userRole: string;
+  step: number;
+  formData: OnboardingFormState;
+  currentLgas: string[];
+  errors: Record<string, string>;
+  verificationDocuments: Record<string, OnboardingUploadedDoc>;
+  navProps: OnboardingNavProps;
+  onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
+  onSelectChange: (name: string, value: string) => void;
+  onUpload: (field: string, file: File | null) => void;
+}
+
+export function OnboardingRoleSteps({
+  userRole,
+  step,
+  formData,
+  currentLgas,
+  errors,
+  verificationDocuments,
+  navProps,
+  onChange,
+  onSelectChange,
+  onUpload,
+}: OnboardingRoleStepsProps) {
+  if (step === 1) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <User size={16} strokeWidth={1.5} className="text-[#465A63]" /> Identity &amp; location
+        </h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="First name" error={errors.first_name}>
+            <input name="first_name" value={formData.first_name || ""} onChange={onChange} className={fieldClass(!!errors.first_name)} />
+          </FormField>
+          <FormField label="Last name" error={errors.last_name}>
+            <input name="last_name" value={formData.last_name || ""} onChange={onChange} className={fieldClass(!!errors.last_name)} />
+          </FormField>
+        </div>
+        <FormField label="Phone number" error={errors.phone}>
+          <input name="phone" placeholder="08012345678" value={formData.phone || ""} onChange={onChange} className={fieldClass(!!errors.phone)} />
+        </FormField>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="State" error={errors.state}>
+            <CustomSelect options={NIGERIAN_STATES.map((s) => ({ value: s, label: s }))} value={formData.state || ""} onChange={(val) => onSelectChange("state", val)} error={!!errors.state} />
+          </FormField>
+          <FormField label="Local Government Area (LGA)" error={errors.lga}>
+            <CustomSelect options={currentLgas.map((l) => ({ value: l, label: l }))} value={formData.lga || ""} onChange={(val) => onSelectChange("lga", val)} error={!!errors.lga} />
+          </FormField>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Date of birth" error={errors.date_of_birth}>
+            <input type="date" name="date_of_birth" value={formData.date_of_birth || ""} onChange={onChange} className={fieldClass(!!errors.date_of_birth)} />
+          </FormField>
+          <FormField label="Gender" error={errors.gender}>
+            <select name="gender" value={formData.gender || ""} onChange={onChange} className={fieldClass(!!errors.gender)}>
+              <option value="">Select gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </FormField>
+        </div>
+        <FormField label="Street address" error={errors.address}>
+          <input name="address" placeholder="Street address" value={formData.address || ""} onChange={onChange} className={fieldClass(!!errors.address)} />
+        </FormField>
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (userRole === "Patient" && step === 2) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <HeartPulse size={16} strokeWidth={1.5} className="text-[#465A63]" /> Health baseline
+        </h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Blood group" error={errors.blood_group}>
+            <CustomSelect options={BLOOD_GROUPS.map((b) => ({ value: b, label: b }))} value={formData.blood_group || ""} onChange={(val) => onSelectChange("blood_group", val)} error={!!errors.blood_group} />
+          </FormField>
+          <FormField label="Genotype" error={errors.genotype}>
+            <CustomSelect options={GENOTYPES.map((g) => ({ value: g, label: g }))} value={formData.genotype || ""} onChange={(val) => onSelectChange("genotype", val)} error={!!errors.genotype} />
+          </FormField>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Height (cm)">
+            <input type="number" name="height_cm" placeholder="170" value={formData.height_cm || ""} onChange={onChange} className={fieldClass(false)} />
+          </FormField>
+          <FormField label="Weight (kg)">
+            <input type="number" name="weight_kg" placeholder="70" value={formData.weight_kg || ""} onChange={onChange} className={fieldClass(false)} />
+          </FormField>
+        </div>
+        <FormField label="Known allergies">
+          <textarea name="allergies" placeholder="e.g. Penicillin (or None)" value={formData.allergies || ""} onChange={onChange} className={`${fieldClass(false)} min-h-[80px] py-2`} />
+        </FormField>
+        <FormField label="Chronic conditions">
+          <textarea name="chronic_conditions" placeholder="e.g. Hypertension (or None)" value={formData.chronic_conditions || ""} onChange={onChange} className={`${fieldClass(false)} min-h-[80px] py-2`} />
+        </FormField>
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (userRole === "Patient" && step === 3) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <Shield size={16} strokeWidth={1.5} className="text-[#465A63]" /> Emergency contact
+        </h2>
+        <FormField label="Contact name">
+          <input name="emergency_contact_name" placeholder="Full name" value={formData.emergency_contact_name || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <FormField label="Contact phone">
+          <input name="emergency_contact_phone" placeholder="08012345678" value={formData.emergency_contact_phone || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (userRole === "Patient" && step === 4) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <FileText size={16} strokeWidth={1.5} className="text-[#465A63]" /> Insurance coverage
+        </h2>
+        <p className="text-xs text-muted-foreground">Optional — leave blank if paying out-of-pocket.</p>
+        <FormField label="Insurance / HMO provider">
+          <input name="insurance_provider" placeholder="NHIS or HMO name" value={formData.insurance_provider || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <FormField label="Policy number">
+          <input name="insurance_policy_number" placeholder="Policy ID" value={formData.insurance_policy_number || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (userRole === "Doctor" && step === 2) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <Stethoscope size={16} strokeWidth={1.5} className="text-[#465A63]" /> Practitioner credentials
+        </h2>
+        <FormField label="Specialization" error={errors.specialization}>
+          <CustomSelect options={DOCTOR_SPECIALTIES.map((s) => ({ value: s, label: s }))} value={formData.specialization || ""} onChange={(val) => onSelectChange("specialization", val)} error={!!errors.specialization} />
+        </FormField>
+        <FormField label="MDCN license number" error={errors.medical_license}>
+          <input name="medical_license" placeholder="MDCN/XXXX/XXXX" value={formData.medical_license || ""} onChange={onChange} className={fieldClass(!!errors.medical_license)} />
+        </FormField>
+        <FormField label="Years of experience">
+          <input type="number" name="years_experience" placeholder="5" value={formData.years_experience || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <FormField label="Hospital affiliation (optional)">
+          <input name="hospital_affiliation" placeholder="Primary clinic or hospital" value={formData.hospital_affiliation || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (userRole === "Pharmacy Partner" && step === 2) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <Building2 size={16} strokeWidth={1.5} className="text-[#465A63]" /> Pharmacy facility
+        </h2>
+        <FormField label="Pharmacy name" error={errors.business_name}>
+          <input name="business_name" placeholder="Pharmacy name" value={formData.business_name || ""} onChange={onChange} className={fieldClass(!!errors.business_name)} />
+        </FormField>
+        <FormField label="PCN license number">
+          <input name="pcn_license" placeholder="PCN/XXXX/XXXX" value={formData.pcn_license || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <FormField label="Operating hours">
+          <input name="operating_hours" placeholder="e.g. 8:00 AM - 9:00 PM" value={formData.operating_hours || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (userRole === "Laboratory Partner" && step === 2) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <FlaskConical size={16} strokeWidth={1.5} className="text-[#465A63]" /> Laboratory facility
+        </h2>
+        <FormField label="Laboratory name" error={errors.business_name}>
+          <input name="business_name" placeholder="Laboratory name" value={formData.business_name || ""} onChange={onChange} className={fieldClass(!!errors.business_name)} />
+        </FormField>
+        <FormField label="Lab registration number">
+          <input name="lab_license" placeholder="MLSCN registration number" value={formData.lab_license || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <FormField label="Diagnostic services">
+          <textarea name="services_offered" placeholder="Hematology, microbiology, imaging..." value={formData.services_offered || ""} onChange={onChange} className={`${fieldClass(false)} min-h-[80px] py-2`} />
+        </FormField>
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (userRole === "Health Kiosk Partner" && step === 2) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <Building2 size={16} strokeWidth={1.5} className="text-[#465A63]" /> Kiosk station
+        </h2>
+        <FormField label="Station / business name" error={errors.business_name}>
+          <input name="business_name" placeholder="Station name" value={formData.business_name || ""} onChange={onChange} className={fieldClass(!!errors.business_name)} />
+        </FormField>
+        <FormField label="Site category">
+          <select name="site_type" value={formData.site_type || ""} onChange={onChange} className={fieldClass(false)}>
+            <option value="">Select type</option>
+            <option value="Mall">Shopping complex</option>
+            <option value="Market">Market hub</option>
+            <option value="Hospital Entrance">Clinic entrance</option>
+            <option value="Community Center">Community center</option>
+            <option value="Other">Other</option>
+          </select>
+        </FormField>
+        <FormField label="Number of terminals">
+          <input type="number" name="num_kiosks" placeholder="1" value={formData.num_kiosks || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (
+    (userRole === "Doctor" ||
+      userRole === "Pharmacy Partner" ||
+      userRole === "Laboratory Partner" ||
+      userRole === "Health Kiosk Partner") &&
+    step === 3
+  ) {
+    return (
+      <div className="space-y-4">
+        <h2 className="text-base font-medium text-foreground">Credential verification</h2>
+        <VerificationDocumentUploads
+          userRole={userRole}
+          verificationDocuments={verificationDocuments}
+          errors={errors}
+          onUpload={onUpload}
+        />
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  if (userRole === "Delivery Rider" && step === 2) {
+    return (
+      <div className="space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
+          <Truck size={16} strokeWidth={1.5} className="text-[#465A63]" /> Rider credentials
+        </h2>
+        <FormField label="Vehicle type" error={errors.vehicle_type}>
+          <CustomSelect options={VEHICLE_TYPES.map((v) => ({ value: v, label: v }))} value={formData.vehicle_type || ""} onChange={(val) => onSelectChange("vehicle_type", val)} error={!!errors.vehicle_type} />
+        </FormField>
+        <FormField label="Registration plate">
+          <input name="license_plate" placeholder="e.g. LAG-123-XY" value={formData.license_plate || ""} onChange={onChange} className={fieldClass(false)} />
+        </FormField>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Guarantor name">
+            <input name="guarantor_name" placeholder="Full name" value={formData.guarantor_name || ""} onChange={onChange} className={fieldClass(false)} />
+          </FormField>
+          <FormField label="Guarantor phone">
+            <input name="guarantor_phone" placeholder="08012345678" value={formData.guarantor_phone || ""} onChange={onChange} className={fieldClass(false)} />
+          </FormField>
+        </div>
+        <VerificationDocumentUploads
+          userRole={userRole}
+          verificationDocuments={verificationDocuments}
+          errors={errors}
+          onUpload={onUpload}
+        />
+        <NavButtons {...navProps} />
+      </div>
+    );
+  }
+
+  return null;
+}

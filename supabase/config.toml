@@ -1,0 +1,10 @@
+# Project ref is linked locally via `supabase link --project-ref <your-project-ref>` (stored in gitignored supabase/.temp/).
+
+[functions.ai-triage]
+verify_jwt = false
+
+[functions.ai-doctor-handoff]
+verify_jwt = false
+
+[functions.gemini]
+verify_jwt = false

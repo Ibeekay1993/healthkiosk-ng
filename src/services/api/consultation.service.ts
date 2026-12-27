@@ -1,0 +1,278 @@
+import { supabase } from '@/integrations/supabase/client';
+import type { PaymentRailId } from '@/lib/paymentRails';
+
+export interface ConsultationMessage {
+  id: string;
+  text: string;
+  sender: 'patient' | 'doctor' | 'ai';
+  timestamp: Date;
+}
+
+export type ConsultationStage =
+  | 'ai-triage'
+  | 'doctor-assigned'
+  | 'live-chat'
+  | 'consultation-ended';
+
+export type ConsultationStatus =
+  | 'pending'
+  | 'awaiting_doctor'
+  | 'in_progress'
+  | 'awaiting_patient_confirmation'
+  | 'completed'
+  | 'cancelled';
+
+export interface LoadedConsultation {
+  id: string;
+  patientId?: string;
+  consultationFee?: number | null;
+  status: ConsultationStatus;
+  paymentMethod?: PaymentRailId;
+  patientName?: string;
+  doctorInfo: { name: string; specialty: string } | null;
+  stage: ConsultationStage;
+  messages: ConsultationMessage[];
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID_REGEX.test(value);
+}
+
+export function mapStatusToStage(
+  status: ConsultationStatus,
+  isDoctorUser: boolean,
+): ConsultationStage {
+  if (status === 'in_progress') return 'live-chat';
+  if (status === 'awaiting_doctor') return 'doctor-assigned';
+  if (status === 'awaiting_patient_confirmation' || status === 'completed') {
+    return 'consultation-ended';
+  }
+  return isDoctorUser ? 'live-chat' : 'ai-triage';
+}
+
+export const ConsultationService = {
+  async loadById(
+    cid: string,
+    isDoctorUser: boolean,
+  ): Promise<LoadedConsultation | null> {
+    const { data: existing, error } = await supabase
+      .from('consultations')
+      .select('*, patients(full_name), doctors(full_name, specialization)')
+      .eq('id', cid)
+      .maybeSingle();
+
+    if (error || !existing) return null;
+
+    const c = existing as unknown as {
+      id: string;
+      patient_id: string | null;
+      consultation_fee: number | null;
+      status: string | null;
+      symptoms: string | null;
+      payment_method: string | null;
+      patients?: { full_name?: string | null } | null;
+      doctors?: { full_name?: string | null; specialization?: string | null } | null;
+    };
+
+    const status = (c.status as ConsultationStatus) || 'pending';
+    const stage = mapStatusToStage(status, isDoctorUser);
+
+    const { data: historyRows } = await supabase
+      .from('chat_messages')
+      .select('id, message, sender_type, created_at')
+      .eq('consultation_id', c.id)
+      .order('created_at', { ascending: true })
+      .limit(100);
+
+    const messages: ConsultationMessage[] = (historyRows || []).map((row) => ({
+      id: row.id,
+      text: row.message,
+      sender:
+        row.sender_type === 'doctor' || row.sender_type === 'patient'
+          ? row.sender_type
+          : 'ai',
+      timestamp: row.created_at ? new Date(row.created_at) : new Date(),
+    }));
+
+    if (c.symptoms) {
+      messages.unshift({
+        id: `summary-${c.id}`,
+        text: `Clinical intake summary: ${c.symptoms}`,
+        sender: 'ai',
+        timestamp: new Date(),
+      });
+    }
+
+    return {
+      id: c.id,
+      patientId: c.patient_id || undefined,
+      consultationFee: c.consultation_fee,
+      status,
+      paymentMethod: (c.payment_method as PaymentRailId) || undefined,
+      patientName: c.patients?.full_name || undefined,
+      doctorInfo: c.doctors?.full_name
+        ? {
+            name: c.doctors.full_name,
+            specialty: c.doctors.specialization || 'General Physician',
+          }
+        : null,
+      stage,
+      messages,
+    };
+  },
+
+  async findDoctorActiveConsultationId(userId: string): Promise<string | null> {
+    const { data: docRow } = await supabase
+      .from('doctors')
+      .select('id')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (!docRow?.id) return null;
+
+    const { data: activeConsult } = await supabase
+      .from('consultations')
+      .select('id')
+      .eq('doctor_id', docRow.id)
+      .eq('status', 'in_progress')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    return activeConsult?.id || null;
+  },
+
+  async resolveOrCreatePatientId(
+    userId: string,
+    fallbackName: string,
+  ): Promise<string | null> {
+    const { data: existing } = await supabase
+      .from('patients')
+      .select('id')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (existing?.id) return existing.id;
+
+    const { data: created } = await supabase
+      .from('patients')
+      .insert({ user_id: userId, full_name: fallbackName })
+      .select('id')
+      .maybeSingle();
+
+    return created?.id || null;
+  },
+
+  async findOpenPatientConsultationId(patientId: string): Promise<string | null> {
+    const { data } = await supabase
+      .from('consultations')
+      .select('id')
+      .eq('patient_id', patientId)
+      .in('status', ['awaiting_doctor', 'in_progress', 'awaiting_patient_confirmation'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    return data?.id || null;
+  },
+
+  async createPendingConsultation(params: {
+    patientId: string;
+    symptoms: string | null;
+    paymentMethod: PaymentRailId;
+  }): Promise<{ id: string; status: ConsultationStatus } | null> {
+    const { data, error } = await supabase
+      .from('consultations')
+      .insert({
+        status: 'pending',
+        patient_id: params.patientId,
+        symptoms: params.symptoms,
+        payment_method: params.paymentMethod,
+        payment_status: 'held',
+      })
+      .select('id, status')
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return {
+      id: data.id,
+      status: (data.status as ConsultationStatus) || 'pending',
+    };
+  },
+
+  async saveMessage(
+    consultationId: string,
+    senderId: string,
+    senderType: 'patient' | 'doctor',
+    message: string,
+  ): Promise<void> {
+    await supabase.from('chat_messages').insert({
+      consultation_id: consultationId,
+      sender_id: senderId,
+      sender_type: senderType,
+      message,
+    });
+  },
+
+  async handoffToDoctor(params: {
+    consultationId: string;
+    symptoms: string;
+    specialty: string;
+    severity: string;
+    paymentMethod: PaymentRailId;
+  }): Promise<{ doctorAssigned: boolean; doctorName?: string; specialty?: string }> {
+    await supabase
+      .from('consultations')
+      .update({
+        symptoms: params.symptoms,
+        ai_triage_result: {
+          summary: params.symptoms,
+          recommendedSpecialty: params.specialty,
+        },
+        status: 'awaiting_doctor',
+        payment_method: params.paymentMethod,
+        payment_status: 'held',
+      })
+      .eq('id', params.consultationId);
+
+    const { data, error } = await supabase.functions.invoke('ai-doctor-handoff', {
+      body: {
+        consultationId: params.consultationId,
+        symptoms: params.symptoms,
+        severity: params.severity,
+        recommendedSpecialty: params.specialty,
+      },
+    });
+
+    if (!error && data?.doctorAssigned) {
+      return {
+        doctorAssigned: true,
+        doctorName: data.doctorName,
+        specialty: data.specialty || params.specialty,
+      };
+    }
+
+    return { doctorAssigned: false };
+  },
+
+  async markCompleteByDoctor(consultationId: string): Promise<void> {
+    const { error } = await supabase.rpc('complete_consultation', {
+      consultation_id_arg: consultationId,
+    });
+    if (error) throw error;
+  },
+
+  async releasePaymentEscrow(
+    consultationId: string,
+    paymentMethod: PaymentRailId,
+  ): Promise<void> {
+    const { error } = await supabase.rpc('release_consultation_payment', {
+      consultation_id_arg: consultationId,
+      payment_method_arg: paymentMethod,
+    });
+    if (error) throw error;
+  },
+};

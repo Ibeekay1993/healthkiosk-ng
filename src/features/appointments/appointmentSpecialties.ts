@@ -1,0 +1,32 @@
+import {
+  Baby,
+  Bone,
+  Brain,
+  BrainCircuit,
+  Dna,
+  Droplets,
+  Ear,
+  Eye,
+  Heart,
+  HeartPulse,
+  PersonStanding,
+  Smile,
+  Stethoscope,
+} from "lucide-react";
+
+export const SPECIALIZATIONS = [
+  { id: "General Physician", name: "General Physician", icon: Stethoscope },
+  { id: "Pediatrician", name: "Pediatrician", icon: Baby },
+  { id: "Cardiologist", name: "Cardiologist", icon: Heart },
+  { id: "Dermatologist", name: "Dermatologist", icon: Dna },
+  { id: "Neurologist", name: "Neurologist", icon: Brain },
+  { id: "Orthopedist", name: "Orthopedist", icon: Bone },
+  { id: "Gynecologist", name: "Gynecologist", icon: PersonStanding },
+  { id: "ENT Specialist", name: "ENT Specialist", icon: Ear },
+  { id: "Gastroenterologist", name: "Gastroenterologist", icon: Droplets },
+  { id: "Psychiatrist", name: "Psychiatrist", icon: BrainCircuit },
+  { id: "Urologist", name: "Urologist", icon: Droplets },
+  { id: "Oncologist", name: "Oncologist", icon: HeartPulse },
+  { id: "Ophthalmologist", name: "Ophthalmologist", icon: Eye },
+  { id: "Dentist", name: "Dentist", icon: Smile },
+];
