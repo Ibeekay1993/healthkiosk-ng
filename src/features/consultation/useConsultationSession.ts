@@ -160,14 +160,12 @@ export function useConsultationSession({
           return;
         }
 
-        if (!prefillSummary) {
-          const openId = await ConsultationService.findOpenPatientConsultationId(patientId);
-          if (openId) {
-            const loaded = await ConsultationService.loadById(openId, false);
-            if (loaded) {
-              applyLoaded(loaded);
-              return;
-            }
+        const openId = await ConsultationService.findOpenPatientConsultationId(patientId, true);
+        if (openId) {
+          const loaded = await ConsultationService.loadById(openId, false);
+          if (loaded) {
+            applyLoaded(loaded);
+            return;
           }
         }
 

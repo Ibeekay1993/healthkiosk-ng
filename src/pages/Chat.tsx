@@ -214,23 +214,45 @@ const ChatPage: React.FC = () => {
       setEscalated(false);
       return;
     }
+
+    // Never spawn a second ticket while an active consultation is still open with a doctor.
+    const openSession = sessions.find((s) =>
+      ['awaiting_doctor', 'in_progress', 'awaiting_patient_confirmation'].includes(s.status || ''),
+    );
+    if (openSession) {
+      toast({
+        title: 'Active consultation open',
+        description:
+          'You already have an open consultation with a doctor. Continue that conversation until it is closed.',
+      });
+      await loadSessionMessages(openSession);
+      return;
+    }
+
     setIsSending(true);
     try {
-      const created = await ConsultationService.createPendingConsultation({
+      const reused = await ConsultationService.createPendingConsultation({
         patientId,
         symptoms: null,
         paymentMethod: defaultPaymentRail,
       });
-      setConsultationId(created?.id || null);
-      setEscalated(false);
-      setShowHistory(false);
-      setLastTriageSummary(null);
-      setLastSpecialty('General Physician');
-      setMessages([WELCOME_MESSAGE]);
-      void refreshSessions(patientId);
-      toast({ title: 'New session started', description: 'Your previous chat is saved under History.' });
+      if (reused?.id) {
+        setConsultationId(reused.id);
+        setEscalated(reused.status !== 'pending');
+        setShowHistory(false);
+        setLastTriageSummary(null);
+        setLastSpecialty('General Physician');
+        if (reused.status === 'pending') {
+          setMessages([WELCOME_MESSAGE]);
+        }
+        void refreshSessions(patientId);
+        toast({
+          title: 'Active thread resumed',
+          description: 'All messages stay in one ticket until your consultation is closed.',
+        });
+      }
     } catch {
-      toast({ title: 'Could not reset chat', variant: 'destructive' });
+      toast({ title: 'Could not open chat', variant: 'destructive' });
     } finally {
       setIsSending(false);
     }

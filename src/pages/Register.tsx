@@ -344,7 +344,11 @@ const Register: React.FC = () => {
                         id="reg-email"
                         name="email"
                         type="email"
+                        inputMode="email"
                         autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={email}
                         onChange={(e) => {
                           setEmail(e.target.value);
@@ -437,6 +441,9 @@ const Register: React.FC = () => {
                     name="new-password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     minLength={8}
                     value={password}
                     onChange={(e) => {
@@ -468,6 +475,9 @@ const Register: React.FC = () => {
                   name="confirm-password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   minLength={8}
                   value={confirmPassword}
                   onChange={(e) => {

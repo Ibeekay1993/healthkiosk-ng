@@ -228,17 +228,36 @@ export const ConsultationService = {
     return created?.id || null;
   },
 
-  async findOpenPatientConsultationId(patientId: string): Promise<string | null> {
+  async findOpenPatientConsultationId(
+    patientId: string,
+    includePending = true,
+  ): Promise<string | null> {
+    const statuses: ConsultationStatus[] = includePending
+      ? ['in_progress', 'awaiting_doctor', 'awaiting_patient_confirmation', 'pending']
+      : ['in_progress', 'awaiting_doctor', 'awaiting_patient_confirmation'];
+
     const { data } = await supabase
       .from('consultations')
-      .select('id')
+      .select('id, status, created_at')
       .eq('patient_id', patientId)
-      .in('status', ['awaiting_doctor', 'in_progress', 'awaiting_patient_confirmation'])
+      .in('status', statuses)
       .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(10);
 
-    return data?.id || null;
+    const rows = (data || []) as Array<{ id: string; status: string }>;
+    if (rows.length === 0) return null;
+
+    // Prefer an active doctor-linked ticket over an un-escalated AI triage draft
+    for (const preferred of [
+      'in_progress',
+      'awaiting_doctor',
+      'awaiting_patient_confirmation',
+      'pending',
+    ]) {
+      const match = rows.find((r) => r.status === preferred);
+      if (match) return match.id;
+    }
+    return rows[0].id;
   },
 
   async createPendingConsultation(params: {
@@ -246,6 +265,36 @@ export const ConsultationService = {
     symptoms: string | null;
     paymentMethod: PaymentRailId;
   }): Promise<{ id: string; status: ConsultationStatus } | null> {
+    // Enforce single open consultation ticket per patient until closed/completed
+    const { data: existingRows } = await supabase
+      .from('consultations')
+      .select('id, status, symptoms')
+      .eq('patient_id', params.patientId)
+      .in('status', ['in_progress', 'awaiting_doctor', 'awaiting_patient_confirmation', 'pending'])
+      .order('created_at', { ascending: false })
+      .limit(5);
+
+    if (existingRows && existingRows.length > 0) {
+      const existing =
+        existingRows.find((r) => r.status === 'in_progress') ||
+        existingRows.find((r) => r.status === 'awaiting_doctor') ||
+        existingRows.find((r) => r.status === 'awaiting_patient_confirmation') ||
+        existingRows[0];
+
+      // Update symptoms only if this is still a draft and new symptoms were supplied
+      if (existing.status === 'pending' && params.symptoms && !existing.symptoms) {
+        await supabase
+          .from('consultations')
+          .update({ symptoms: params.symptoms })
+          .eq('id', existing.id);
+      }
+
+      return {
+        id: existing.id,
+        status: (existing.status as ConsultationStatus) || 'pending',
+      };
+    }
+
     const { data, error } = await supabase
       .from('consultations')
       .insert({

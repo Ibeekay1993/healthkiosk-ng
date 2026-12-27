@@ -44,7 +44,7 @@ export const DoctorService = {
         .select(
           'id, patient_id, created_at, status, severity, symptoms, consultation_fee, ai_triage_result, chat_transcript, self_reported_info, patients(id, full_name, blood_group, gender)',
         )
-        .in('status', ['awaiting_doctor', 'pending'])
+        .eq('status', 'awaiting_doctor')
         .order('created_at', { ascending: true })
         .limit(20),
 

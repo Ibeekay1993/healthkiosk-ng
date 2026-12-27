@@ -42,10 +42,13 @@ const Login: React.FC = () => {
 
       await login(email, password);
     } catch (err: unknown) {
-      const message =
+      const raw =
         err instanceof Error
           ? err.message
           : "Unable to sign in. Check your email and password.";
+      const message = /failed to fetch|networkerror|load failed/i.test(raw)
+        ? "Could not reach the server. Check your mobile data or Wi-Fi and try again."
+        : raw;
       setError(message);
       setIsLoading(false);
     }
@@ -79,11 +82,16 @@ const Login: React.FC = () => {
               id="login-email"
               name="email"
               type="email"
+              inputMode="email"
               autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint={resetMode ? "send" : "next"}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@clinic.ng"
-              className="h-11 rounded-lg text-sm"
+              className="h-11 rounded-lg text-base sm:text-sm"
               required
             />
           </div>
@@ -112,10 +120,14 @@ const Login: React.FC = () => {
                   name="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="h-11 rounded-lg pr-11 text-sm"
+                  className="h-11 rounded-lg pr-11 text-base sm:text-sm"
                   required
                 />
                 <button

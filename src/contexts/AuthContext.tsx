@@ -73,28 +73,33 @@ function syncSessionClocks(
 
   const sessionId = extractJwtSessionId(accessToken) ?? "active";
   const subject = `${userId}:${sessionId}`;
-  const storedSubject = window.localStorage.getItem(SESSION_SUBJECT_STORAGE_KEY);
 
-  if (storedSubject !== subject) {
-    window.localStorage.setItem(SESSION_SUBJECT_STORAGE_KEY, subject);
-    window.localStorage.setItem(SESSION_START_STORAGE_KEY, String(now));
-    window.localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(now));
+  try {
+    const storedSubject = window.localStorage.getItem(SESSION_SUBJECT_STORAGE_KEY);
+
+    if (storedSubject !== subject) {
+      window.localStorage.setItem(SESSION_SUBJECT_STORAGE_KEY, subject);
+      window.localStorage.setItem(SESSION_START_STORAGE_KEY, String(now));
+      window.localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(now));
+      return { lastActivityAt: now, sessionStartedAt: now };
+    }
+
+    const rawLast = Number(window.localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
+    const rawStart = Number(window.localStorage.getItem(SESSION_START_STORAGE_KEY));
+    const lastActivityAt = Number.isFinite(rawLast) && rawLast > 0 ? rawLast : now;
+    const sessionStartedAt =
+      Number.isFinite(rawStart) && rawStart > 0 ? rawStart : now;
+
+    if (!Number.isFinite(rawLast) || rawLast <= 0) {
+      window.localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(lastActivityAt));
+    }
+    if (!Number.isFinite(rawStart) || rawStart <= 0) {
+      window.localStorage.setItem(SESSION_START_STORAGE_KEY, String(sessionStartedAt));
+    }
+    return { lastActivityAt, sessionStartedAt };
+  } catch {
     return { lastActivityAt: now, sessionStartedAt: now };
   }
-
-  const rawLast = Number(window.localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY));
-  const rawStart = Number(window.localStorage.getItem(SESSION_START_STORAGE_KEY));
-  const lastActivityAt = Number.isFinite(rawLast) && rawLast > 0 ? rawLast : now;
-  const sessionStartedAt =
-    Number.isFinite(rawStart) && rawStart > 0 ? rawStart : now;
-
-  if (!Number.isFinite(rawLast) || rawLast <= 0) {
-    window.localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(lastActivityAt));
-  }
-  if (!Number.isFinite(rawStart) || rawStart <= 0) {
-    window.localStorage.setItem(SESSION_START_STORAGE_KEY, String(sessionStartedAt));
-  }
-  return { lastActivityAt, sessionStartedAt };
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -160,42 +165,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsSyncing(false);
     }
   }, []);
-
-  const verifyServerSession = useCallback(async (): Promise<{ user: User; session: Session } | null> => {
-    try {
-      const {
-        data: { session: localSession },
-      } = await withAuthTimeout(supabase.auth.getSession());
-
-      if (!localSession?.user) {
-        return null;
-      }
-
-      // Always verify the cached local token against Supabase Auth server
-      const {
-        data: { user: verifiedUser },
-        error: verifyError,
-      } = await withAuthTimeout(supabase.auth.getUser());
-
-      if (verifyError || !verifiedUser) {
-        await clearUnverifiedSession({
-          title: "Session verification failed",
-          message: "Your session could not be verified with the server. Sign in again.",
-          type: "warning",
-        });
-        return null;
-      }
-
-      return { user: verifiedUser, session: localSession };
-    } catch {
-      await clearUnverifiedSession({
-        title: "Authentication server unavailable",
-        message: "Unable to verify your session with the server. Sign in again when online.",
-        type: "warning",
-      });
-      return null;
-    }
-  }, [clearUnverifiedSession]);
 
   const logout = useCallback(async () => {
     setTimeoutWarningSeconds(null);
@@ -363,7 +332,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       },
     );
 
-    // Re-verify live server auth when returning to tab so revoked/offline sessions cannot linger
+    // Re-verify live server auth when returning to tab so revoked sessions cannot linger,
+    // without wiping active mobile sessions on transient cellular wake-up timeouts.
     const handleVisibilityRevalidate = () => {
       if (document.visibilityState === "visible" && navigator.onLine) {
         void (async () => {
@@ -371,8 +341,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             data: { session: localSession },
           } = await supabase.auth.getSession();
           if (!localSession?.user) return;
-          const verifiedSession = await verifyServerSession();
-          if (!verifiedSession && active) {
+          const userResult = await withAuthTimeout(supabase.auth.getUser(), 15_000).then(
+            (res): { user: User | null; error: { message?: string; status?: number } | null } => ({
+              user: res.data.user,
+              error: res.error,
+            }),
+            (): { user: User | null; error: { message?: string; status?: number } | null } => ({
+              user: null,
+              error: { message: "timeout" },
+            }),
+          );
+          if (!active) return;
+          if (userResult.error) {
+            const status = userResult.error.status;
+            if (status === 401 || status === 403) {
+              await clearUnverifiedSession({
+                title: "Session expired",
+                message: "Please sign in again.",
+                type: "warning",
+              });
+              navigate("/login", { replace: true });
+            }
+            return;
+          }
+          if (!userResult.user) {
+            await clearUnverifiedSession({
+              title: "Session expired",
+              message: "Please sign in again.",
+              type: "warning",
+            });
             navigate("/login", { replace: true });
           }
         })();
@@ -385,7 +382,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       authListener.subscription.unsubscribe();
       document.removeEventListener("visibilitychange", handleVisibilityRevalidate);
     };
-  }, [clearUnverifiedSession, fetchAndSetProfile, navigate, verifyServerSession]);
+  }, [clearUnverifiedSession, fetchAndSetProfile, navigate]);
 
   // Healthcare Idle Session & Absolute Lifetime Enforcement + Cross-Tab Sync
   useEffect(() => {
@@ -420,9 +417,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     );
 
     const checkInterval = window.setInterval(() => {
-      const storedActivity = Number(
-        window.localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY) || "0",
-      );
+      let storedActivity = 0;
+      try {
+        storedActivity = Number(
+          window.localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY) || "0",
+        );
+      } catch {
+        storedActivity = 0;
+      }
       const effectiveActivity = Math.max(
         lastActivityRef.current,
         Number.isFinite(storedActivity) ? storedActivity : 0,
@@ -497,7 +499,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const login = async (email: string, password: string) => {
     setGlobalNotification(null);
     const { data, error } = await withAuthTimeout(
-      supabase.auth.signInWithPassword({ email: email.trim(), password }),
+      supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password }),
     );
     if (error) throw error;
     if (!data.user || !data.session) {
