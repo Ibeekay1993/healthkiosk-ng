@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Check, X } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { AppSpinner } from '@/components/ui/AppSpinner';
 import {
@@ -38,10 +39,40 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
   onApprove,
   onOpenReject,
 }) => {
+  const [openingKey, setOpeningKey] = useState<string | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
+
   if (!item) return null;
 
   const docsComplete = hasRequiredVerificationDocuments(item.role, item.verification_documents);
   const requirements = getVerificationRequirements(item.role);
+
+  const handleInspectDocument = async (
+    key: string,
+    uploaded: { storagePath?: string; bucket?: string; dataUrl?: string },
+  ) => {
+    setDocError(null);
+    if (uploaded.storagePath) {
+      setOpeningKey(key);
+      try {
+        const { data, error } = await supabase.storage
+          .from(uploaded.bucket || 'verification-documents')
+          .createSignedUrl(uploaded.storagePath, 60);
+        if (error || !data?.signedUrl) {
+          setDocError('Could not generate a secure download link for this document.');
+          return;
+        }
+        window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+      } finally {
+        setOpeningKey(null);
+      }
+      return;
+    }
+
+    if (uploaded.dataUrl) {
+      window.open(uploaded.dataUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -98,15 +129,15 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
                     </div>
                     {!documentsAvailable ? (
                       <StatusBadge tone="neutral" label="Pending" />
-                    ) : uploaded?.dataUrl ? (
-                      <a
-                        href={uploaded.dataUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs font-medium text-primary hover:underline whitespace-nowrap"
+                    ) : uploaded?.storagePath || uploaded?.dataUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleInspectDocument(doc.key, uploaded)}
+                        disabled={openingKey === doc.key}
+                        className="text-xs font-medium text-primary hover:underline whitespace-nowrap disabled:opacity-60"
                       >
-                        Inspect file
-                      </a>
+                        {openingKey === doc.key ? 'Opening...' : 'Inspect file'}
+                      </button>
                     ) : (
                       <StatusBadge tone="danger" label="Missing" />
                     )}
@@ -114,6 +145,9 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
                 );
               })}
             </div>
+            {docError && (
+              <p className="text-xs text-red-700">{docError}</p>
+            )}
           </div>
 
           {item.partner_data ? (

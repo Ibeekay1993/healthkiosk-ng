@@ -4,6 +4,8 @@ import { PageLoader } from "@/components/ui/AppSpinner";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { validateAndSanitizeDocument } from "@/lib/secureUpload";
 import { getVerificationRequirements } from "@/lib/verification-documents";
 import { getDashboardPathForRole, normalizeRole } from "@/lib/roles";
 import {
@@ -56,6 +58,7 @@ const Onboarding: React.FC = () => {
   const [verificationDocuments, setVerificationDocuments] = useState<
     Record<string, OnboardingUploadedDoc>
   >({});
+  const [uploadingFields, setUploadingFields] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
@@ -162,6 +165,10 @@ const Onboarding: React.FC = () => {
 
   const handleDocumentUpload = async (field: string, file: File | null) => {
     if (!file) {
+      const existing = verificationDocuments[field];
+      if (existing?.storagePath && existing?.bucket) {
+        await supabase.storage.from(existing.bucket).remove([existing.storagePath]);
+      }
       setVerificationDocuments((prev) => {
         const next = { ...prev };
         delete next[field];
@@ -170,25 +177,65 @@ const Onboarding: React.FC = () => {
       return;
     }
 
-    try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("Unable to read file"));
-        reader.readAsDataURL(file);
+    if (!user?.id) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in again before uploading verification documents.",
+        variant: "destructive",
       });
+      return;
+    }
+
+    setUploadingFields((prev) => ({ ...prev, [field]: true }));
+    try {
+      // 1. Validate extension, magic bytes, embedded active content, size, and re-encode images
+      const validated = await validateAndSanitizeDocument(file);
+
+      // 2. Upload strictly to private Object Storage bucket (never store base64 binaries in Postgres)
+      const bucket = "verification-documents";
+      const storagePath = `${user.id}/${field}-${Date.now()}.${validated.extension}`;
+      const { error: uploadError } = await supabase.storage
+        .from(bucket)
+        .upload(storagePath, validated.sanitizedFile, {
+          contentType: validated.mimeType,
+          cacheControl: "3600",
+          upsert: false,
+        });
+
+      if (uploadError) {
+        throw new Error(
+          uploadError.message?.toLowerCase().includes("bucket")
+            ? "Private document storage is not ready yet. Please contact support."
+            : uploadError.message || "Could not upload document.",
+        );
+      }
+
+      // Remove any previously uploaded object for this field so orphan files do not accumulate
+      const previous = verificationDocuments[field];
+      if (previous?.storagePath && previous?.bucket) {
+        await supabase.storage.from(previous.bucket).remove([previous.storagePath]);
+      }
+
       setVerificationDocuments((prev) => ({
         ...prev,
         [field]: {
-          name: file.name,
-          dataUrl,
-          mimeType: file.type || "application/octet-stream",
-          size: file.size,
+          name: validated.safeName,
+          storagePath,
+          bucket,
+          mimeType: validated.mimeType,
+          size: validated.size,
+          sha256: validated.sha256,
         },
       }));
       if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
-    } catch {
-      toast({ title: "Upload failed", description: "Could not read document.", variant: "destructive" });
+    } catch (err: unknown) {
+      toast({
+        title: "Upload blocked",
+        description: err instanceof Error ? err.message : "Could not validate or upload document.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingFields((prev) => ({ ...prev, [field]: false }));
     }
   };
 
@@ -261,15 +308,17 @@ const Onboarding: React.FC = () => {
       <Card className="rounded-xl border border-border bg-card p-6 shadow-xs sm:p-8">
         <OnboardingRoleSteps
           userRole={userRole}
+          userId={user?.id}
           step={step}
           formData={formData}
           currentLgas={currentLgas}
           errors={errors}
           verificationDocuments={verificationDocuments}
+          uploadingFields={uploadingFields}
           navProps={{
             step,
             isLastStep: step === totalSteps,
-            isSaving,
+            isSaving: isSaving || Object.values(uploadingFields).some(Boolean),
             onPrev: () => setStep((s) => s - 1),
             onNext: () => validateStep(step) && setStep((s) => s + 1),
             onFinish: () => void handleFinish(),

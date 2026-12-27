@@ -3,9 +3,12 @@ import type { UserRole } from '@/types';
 
 export interface OnboardingUploadedDoc {
   name: string;
-  dataUrl: string;
+  storagePath?: string;
+  bucket?: string;
+  dataUrl?: string;
   mimeType: string;
   size: number;
+  sha256?: string;
 }
 
 export interface OnboardingFormState {
@@ -165,6 +168,14 @@ export const OnboardingService = {
         },
         { onConflict: 'user_id' },
       );
+
+      // Best-effort save of hospital affiliation (requires 20261227180000 migration).
+      if (formData.hospital_affiliation?.trim()) {
+        await supabase
+          .from('doctors')
+          .update({ hospital_affiliation: formData.hospital_affiliation.trim() } as never)
+          .eq('user_id', userId);
+      }
     } else if (userRole === 'Pharmacy Partner' || userRole === 'Laboratory Partner') {
       await supabase.from('vendors').upsert(
         {

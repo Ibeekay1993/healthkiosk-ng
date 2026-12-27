@@ -2,6 +2,7 @@ import React from "react";
 import { AlertCircle, ArrowRight, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppSpinner } from "@/components/ui/AppSpinner";
+import { ALLOWED_DOC_ACCEPT } from "@/lib/secureUpload";
 import { getVerificationRequirements } from "@/lib/verification-documents";
 import type { OnboardingUploadedDoc } from "@/services/api/onboarding.service";
 
@@ -64,11 +65,13 @@ export const NavButtons = ({
 export const VerificationDocumentUploads = ({
   userRole,
   verificationDocuments,
+  uploadingFields = {},
   errors,
   onUpload,
 }: {
   userRole: string;
   verificationDocuments: Record<string, OnboardingUploadedDoc>;
+  uploadingFields?: Record<string, boolean>;
   errors: Record<string, string>;
   onUpload: (field: string, file: File | null) => void;
 }) => {
@@ -80,12 +83,13 @@ export const VerificationDocumentUploads = ({
       <div>
         <h4 className="text-sm font-medium text-[#0C1A21]">Verification documents</h4>
         <p className="mt-0.5 text-sm text-[#465A63]">
-          Upload required credentials before submitting for admin approval.
+          Upload PDF, JPG, PNG, or WebP files (max 5 MB). Files are signature-checked and stored in private encrypted object storage.
         </p>
       </div>
       <div className="space-y-3">
         {documentRequirements.map((doc) => {
           const uploaded = verificationDocuments[doc.key];
+          const isUploading = Boolean(uploadingFields[doc.key]);
           return (
             <div key={doc.key} className="space-y-1.5">
               <label className="block text-sm font-medium text-[#0C1A21]">
@@ -94,15 +98,27 @@ export const VerificationDocumentUploads = ({
               </label>
               <input
                 type="file"
-                accept="image/*,.pdf"
-                onChange={(e) => onUpload(doc.key, e.target.files?.[0] || null)}
-                className={`w-full rounded-md border bg-white px-3 py-2 text-sm text-[#0C1A21] file:mr-3 file:rounded-md file:border file:border-[#B7CCD3] file:bg-[#DDECEF] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[#0C1A21] ${
+                accept={ALLOWED_DOC_ACCEPT}
+                disabled={isUploading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  onUpload(doc.key, file);
+                  e.target.value = "";
+                }}
+                className={`w-full rounded-md border bg-white px-3 py-2 text-sm text-[#0C1A21] disabled:opacity-60 file:mr-3 file:rounded-md file:border file:border-[#B7CCD3] file:bg-[#DDECEF] file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-[#0C1A21] ${
                   errors[doc.key] ? "border-red-500" : "border-[#6F8A94]"
                 }`}
               />
               <p className="text-sm text-[#465A63]">{doc.description}</p>
-              {uploaded?.name && (
-                <p className="text-sm font-medium text-[#0B5F73]">Attached: {uploaded.name}</p>
+              {isUploading && (
+                <p className="flex items-center gap-2 text-sm font-medium text-[#0B5F73]">
+                  <AppSpinner /> Checking &amp; uploading securely...
+                </p>
+              )}
+              {!isUploading && uploaded?.name && (
+                <p className="text-sm font-medium text-[#0B5F73]">
+                  Verified &amp; stored: {uploaded.name}
+                </p>
               )}
               {errors[doc.key] && (
                 <p className="flex items-center gap-1 text-sm text-red-700">

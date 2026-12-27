@@ -3,9 +3,12 @@ import { hasRequiredVerificationDocuments } from '@/lib/verification-documents';
 
 export interface UploadedDocumentMeta {
   name?: string;
+  storagePath?: string;
+  bucket?: string;
   dataUrl?: string;
   mimeType?: string;
   size?: number;
+  sha256?: string;
 }
 
 export interface PartnerApplication {

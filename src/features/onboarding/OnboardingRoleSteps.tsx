@@ -1,6 +1,7 @@
 import React from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateOfBirthField } from "@/components/ui/DateOfBirthField";
+import { HospitalAffiliationField } from "@/components/hospital/HospitalAffiliationField";
 import { StreetAddressField, type GeocodeResult } from "@/components/location/StreetAddressField";
 import { DOCTOR_SPECIALTIES } from "@/constants";
 import type {
@@ -35,11 +36,13 @@ import {
 
 interface OnboardingRoleStepsProps {
   userRole: string;
+  userId?: string;
   step: number;
   formData: OnboardingFormState;
   currentLgas: string[];
   errors: Record<string, string>;
   verificationDocuments: Record<string, OnboardingUploadedDoc>;
+  uploadingFields?: Record<string, boolean>;
   navProps: OnboardingNavProps;
   onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
   onSelectChange: (name: string, value: string) => void;
@@ -49,11 +52,13 @@ interface OnboardingRoleStepsProps {
 
 export function OnboardingRoleSteps({
   userRole,
+  userId,
   step,
   formData,
   currentLgas,
   errors,
   verificationDocuments,
+  uploadingFields = {},
   navProps,
   onChange,
   onSelectChange,
@@ -245,7 +250,14 @@ export function OnboardingRoleSteps({
           <input type="number" name="years_experience" placeholder="5" value={formData.years_experience || ""} onChange={onChange} className={fieldClass(false)} />
         </FormField>
         <FormField label="Hospital affiliation (optional)">
-          <input name="hospital_affiliation" placeholder="Primary clinic or hospital" value={formData.hospital_affiliation || ""} onChange={onChange} className={fieldClass(false)} />
+          <HospitalAffiliationField
+            value={formData.hospital_affiliation || ""}
+            stateHint={formData.state}
+            lgaHint={formData.lga}
+            addressHint={formData.address}
+            userId={userId}
+            onChange={(val) => onPatchFields({ hospital_affiliation: val })}
+          />
         </FormField>
         <NavButtons {...navProps} />
       </div>
@@ -330,6 +342,7 @@ export function OnboardingRoleSteps({
         <VerificationDocumentUploads
           userRole={userRole}
           verificationDocuments={verificationDocuments}
+          uploadingFields={uploadingFields}
           errors={errors}
           onUpload={onUpload}
         />
@@ -361,6 +374,7 @@ export function OnboardingRoleSteps({
         <VerificationDocumentUploads
           userRole={userRole}
           verificationDocuments={verificationDocuments}
+          uploadingFields={uploadingFields}
           errors={errors}
           onUpload={onUpload}
         />
