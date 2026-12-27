@@ -52,7 +52,7 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen w-full items-start justify-center bg-[#E6F0F2] px-4 pt-6 pb-20 text-[#263840] sm:items-center sm:p-6">
+    <div className="flex min-h-dvh w-full items-center justify-center bg-[#E6F0F2] px-4 py-4 text-[#263840]">
       <div className="w-full max-w-[420px] rounded-2xl border border-[#B7CCD3] bg-white p-7 shadow-[0_8px_24px_rgba(12,26,33,0.10)] sm:p-9">
         <div className="mb-7 text-center">
           <Link

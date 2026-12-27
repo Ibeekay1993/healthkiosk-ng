@@ -33,7 +33,7 @@ export function ConsultationChatPanel({
   onDoctorHandoff,
 }: ConsultationChatPanelProps) {
   return (
-    <Card className="flex h-[70vh] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+    <Card className="flex h-[calc(100dvh-11.5rem)] min-h-[380px] max-h-[680px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       <div className="flex flex-col justify-between gap-3 border-b border-border bg-white px-5 py-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] text-[#465A63]">

@@ -117,8 +117,8 @@ const DoctorWallet: React.FC = () => {
   return (
     <div className="space-y-6">
       {showSuccess && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
-          <Card className="w-full max-w-sm rounded-xl border border-[#B7CCD3] bg-card p-6 text-center shadow-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-4">
+          <Card className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-[#B7CCD3] bg-card p-6 text-center shadow-sm">
             <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] text-[#263840]">
               <CheckCircle2 size={18} strokeWidth={1.5} />
             </div>

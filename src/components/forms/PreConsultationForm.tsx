@@ -20,7 +20,7 @@ interface PreConsultationFormProps {
 const PreConsultationForm: React.FC<PreConsultationFormProps> = ({
   prefilledData,
   onSubmit,
-  submitButtonText = 'Submit Information',
+  submitButtonText = 'Connect to doctor',
 }) => {
   const [primaryComplaint, setPrimaryComplaint] = useState('');
   const [symptoms, setSymptoms] = useState('');
@@ -58,55 +58,66 @@ const PreConsultationForm: React.FC<PreConsultationFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <div className="space-y-2">
-        <Label htmlFor="primary-complaint">Primary complaint</Label>
-        <Textarea
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <div className="space-y-1">
+        <Label htmlFor="primary-complaint" className="text-sm font-medium text-[#0C1A21]">
+          Primary complaint
+        </Label>
+        <Input
           id="primary-complaint"
-          placeholder="e.g., Persistent headache and low-grade fever"
+          placeholder="e.g., Sore throat and mild fever"
           value={primaryComplaint}
           onChange={(e) => setPrimaryComplaint(e.target.value)}
           required
-          className="min-h-[96px]"
+          className="h-9 text-sm"
         />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="symptoms">Symptom timeline & notes</Label>
+      <div className="space-y-1">
+        <Label htmlFor="symptoms" className="text-sm font-medium text-[#0C1A21]">
+          Symptom timeline &amp; notes
+        </Label>
         <Textarea
           id="symptoms"
-          placeholder="Describe onset, severity, and any medications taken"
+          rows={2}
+          placeholder="Onset, severity, and any medications taken"
           value={symptoms}
           onChange={(e) => setSymptoms(e.target.value)}
-          className="min-h-[112px]"
+          className="min-h-[60px] resize-none text-sm"
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="temperature">Temperature (°C)</Label>
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="space-y-1">
+          <Label htmlFor="temperature" className="text-sm font-medium text-[#0C1A21]">
+            Temperature (°C)
+          </Label>
           <Input
             id="temperature"
             type="text"
-            placeholder="e.g., 37.5"
+            placeholder="37.5"
             value={temperature}
             onChange={(e) => setTemperature(e.target.value)}
+            className="h-9 text-sm"
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="blood-pressure">Blood pressure (mmHg)</Label>
+        <div className="space-y-1">
+          <Label htmlFor="blood-pressure" className="text-sm font-medium text-[#0C1A21]">
+            Blood pressure
+          </Label>
           <Input
             id="blood-pressure"
             type="text"
-            placeholder="e.g., 120/80"
+            placeholder="120/80"
             value={bloodPressure}
             onChange={(e) => setBloodPressure(e.target.value)}
+            className="h-9 text-sm"
           />
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label>Preferred payment rail</Label>
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-[#0C1A21]">Preferred payment rail</Label>
         <PaymentRailSelector
           value={paymentMethod}
           onChange={setPaymentMethod}
@@ -114,7 +125,7 @@ const PreConsultationForm: React.FC<PreConsultationFormProps> = ({
         />
       </div>
 
-      <Button type="submit" className="w-full" disabled={loading}>
+      <Button type="submit" className="h-10 w-full bg-[#0B5F73] text-white hover:bg-[#094e5e]" disabled={loading}>
         {loading && <AppSpinner className="mr-2" />}
         {submitButtonText}
       </Button>

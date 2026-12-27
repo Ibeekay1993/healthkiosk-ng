@@ -192,7 +192,7 @@ const ChatPage: React.FC = () => {
   if (authLoading || loading) {
     return (
       <div className="mx-auto max-w-4xl">
-        <div className="flex h-[calc(100vh-11rem)] flex-col overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex h-[calc(100dvh-10rem)] flex-col overflow-hidden rounded-xl border border-border bg-card">
           <div className="h-14 border-b border-border bg-muted/40" />
           <div className="flex-1 space-y-4 p-6">
             <div className="h-14 w-2/3 rounded-xl bg-muted/60" />
@@ -211,7 +211,7 @@ const ChatPage: React.FC = () => {
         onSubmit={handleFormSubmit}
         prefilledData={prefilledData}
       />
-      <div className="flex h-[calc(100vh-11rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <div className="flex h-[calc(100dvh-10rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div className="flex items-center justify-between border-b border-border bg-white px-5 py-3.5">
           <div>
             <h1 className="text-base font-medium text-foreground">AI symptom check</h1>
