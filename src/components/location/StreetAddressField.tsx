@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { LocateFixed, MapPin, X } from "lucide-react";
+import { ExternalLink, LocateFixed, MapPin, X } from "lucide-react";
 import { AppSpinner } from "@/components/ui/AppSpinner";
 import { fieldClass } from "@/features/onboarding/onboardingConstants";
+
+const MAX_DISPATCH_ACCURACY_METERS = 150;
+
+function formatAccuracy(meters: number): string {
+  if (!Number.isFinite(meters) || meters <= 0) return "";
+  return meters >= 1000
+    ? `~${(meters / 1000).toFixed(1)} km`
+    : `±${Math.round(meters)} m`;
+}
 
 export interface GeocodeResult {
   label: string;
@@ -43,7 +52,9 @@ export function StreetAddressField({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [accuracyMeters, setAccuracyMeters] = useState<number | null>(null);
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
+  const [geoIsWarning, setGeoIsWarning] = useState(false);
   const skipNextSearchRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -107,24 +118,40 @@ export function StreetAddressField({
     onAddressChange(formatted);
     onCoordinatesChange({ latitude: item.lat, longitude: item.lon });
     onLocationResolved?.(item);
+    setAccuracyMeters(null);
     setShowSuggestions(false);
-    setGeoMessage("Exact map pin saved for riders and emergency dispatch.");
+    setGeoIsWarning(false);
+    setGeoMessage("Map pin saved. Tap Verify on map to confirm before saving.");
   };
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
+      setGeoIsWarning(true);
       setGeoMessage("Location access is not supported by this browser.");
       return;
     }
 
     setIsLocating(true);
     setGeoMessage(null);
+    setGeoIsWarning(false);
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const lat = Number(position.coords.latitude.toFixed(6));
         const lon = Number(position.coords.longitude.toFixed(6));
+        const accuracy = Number(position.coords.accuracy);
+
+        if (Number.isFinite(accuracy) && accuracy > MAX_DISPATCH_ACCURACY_METERS) {
+          setIsLocating(false);
+          setGeoIsWarning(true);
+          setGeoMessage(
+            `Approximate network location (${formatAccuracy(accuracy)} off) was ignored because it is not accurate enough for ambulance or rider dispatch. Type your street name above or use a phone with GPS.`,
+          );
+          return;
+        }
+
         onCoordinatesChange({ latitude: lat, longitude: lon });
+        setAccuracyMeters(Number.isFinite(accuracy) ? accuracy : null);
 
         try {
           const res = await fetch(`/api/geocode?lat=${lat}&lon=${lon}`);
@@ -135,13 +162,18 @@ export function StreetAddressField({
               skipNextSearchRef.current = true;
               onAddressChange(top.street || top.label);
               onLocationResolved?.(top);
-              setGeoMessage("Current street and GPS pin captured.");
+              setGeoIsWarning(false);
+              setGeoMessage(
+                `GPS pin captured${accuracy ? ` (${formatAccuracy(accuracy)})` : ""}. Tap Verify on map to confirm.`,
+              );
               setIsLocating(false);
               return;
             }
           }
+          setGeoIsWarning(false);
           setGeoMessage("GPS pin saved. Add your street name and nearest landmark below.");
         } catch {
+          setGeoIsWarning(false);
           setGeoMessage("GPS pin saved. Add your street name and nearest landmark below.");
         } finally {
           setIsLocating(false);
@@ -149,13 +181,14 @@ export function StreetAddressField({
       },
       (err) => {
         setIsLocating(false);
+        setGeoIsWarning(true);
         if (err.code === err.PERMISSION_DENIED) {
           setGeoMessage("Location permission denied. Type your street name to search instead.");
         } else {
           setGeoMessage("Could not read GPS signal. Type your street name to search instead.");
         }
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     );
   };
 
@@ -230,28 +263,50 @@ export function StreetAddressField({
       </div>
 
       {hasCoords && (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-1.5 text-xs text-[#263840]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-1.5 text-xs text-[#263840]">
           <span className="flex items-center gap-1.5 truncate">
             <MapPin size={13} strokeWidth={1.6} className="shrink-0 text-[#0B5F73]" />
             <span className="font-mono tabular-nums">
               Pin: {latitude.toFixed(5)}, {longitude.toFixed(5)}
+              {accuracyMeters !== null ? ` (${formatAccuracy(accuracyMeters)})` : ""}
             </span>
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              onCoordinatesChange({ latitude: undefined, longitude: undefined });
-              setGeoMessage(null);
-            }}
-            className="inline-flex items-center gap-1 text-[#465A63] hover:text-[#0C1A21]"
-          >
-            <X size={12} /> Clear
-          </button>
+          <div className="flex shrink-0 items-center gap-3">
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=18/${latitude}/${longitude}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-[#0B5F73] hover:underline"
+            >
+              Verify on map
+              <ExternalLink size={11} strokeWidth={1.6} />
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                onCoordinatesChange({ latitude: undefined, longitude: undefined });
+                setAccuracyMeters(null);
+                setGeoMessage(null);
+                setGeoIsWarning(false);
+              }}
+              className="inline-flex items-center gap-1 text-[#465A63] hover:text-[#0C1A21]"
+            >
+              <X size={12} /> Clear
+            </button>
+          </div>
         </div>
       )}
 
       {geoMessage && (
-        <p className="text-xs text-[#465A63]">{geoMessage}</p>
+        <p
+          className={
+            geoIsWarning
+              ? "rounded-md border border-[#B7CCD3] border-l-[3px] border-l-[#B42318] bg-white px-3 py-2 text-xs leading-relaxed text-[#263840]"
+              : "text-xs text-[#465A63]"
+          }
+        >
+          {geoMessage}
+        </p>
       )}
 
       <div className="space-y-1.5">
