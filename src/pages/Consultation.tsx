@@ -46,6 +46,7 @@ const Consultation = () => {
   const { user, profile, userRole } = useAuth();
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
   const [showAiTranscript, setShowAiTranscript] = useState(false);
+  const [excludeAiMessages, setExcludeAiMessages] = useState(false);
 
   const routeState = (location.state as ConsultationLocationState) ?? null;
   const requestedConsultationId =
@@ -71,6 +72,10 @@ const Consultation = () => {
   });
 
   const hasAiTriage = Boolean(session.aiSummary || session.aiTranscript.length > 0);
+  const patientOnlyCount = session.aiTranscript.filter((entry) => entry.role === "user").length;
+  const visibleAiTranscript = excludeAiMessages
+    ? session.aiTranscript.filter((entry) => entry.role === "user")
+    : session.aiTranscript;
 
   const handleVideoCall = () => {
     navigate("/video", {
@@ -288,23 +293,62 @@ const Consultation = () => {
                   {showAiTranscript ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </Button>
               )}
+              {showAiTranscript && session.aiTranscript.length > 0 && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={excludeAiMessages}
+                  onClick={() => setExcludeAiMessages((v) => !v)}
+                  className={`inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors ${
+                    excludeAiMessages
+                      ? "border-[#0B5F73] bg-[#0B5F73] text-white"
+                      : "border-[#B7CCD3] bg-white text-[#263840] hover:border-[#0B5F73]"
+                  }`}
+                >
+                  <span
+                    className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                      excludeAiMessages ? "bg-white/30" : "bg-[#B7CCD3]"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
+                        excludeAiMessages ? "translate-x-3.5" : "translate-x-0.5"
+                      }`}
+                    />
+                  </span>
+                  <span>Exclude AI messages</span>
+                </button>
+              )}
             </div>
 
             {showAiTranscript && session.aiTranscript.length > 0 && (
-              <div className="max-h-[42vh] space-y-2.5 overflow-y-auto rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3">
-                {session.aiTranscript.map((entry, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-md border border-[#B7CCD3]/70 bg-white px-3 py-2 text-sm leading-relaxed"
-                  >
-                    <p className="mb-0.5 text-xs font-medium text-[#0B5F73]">
-                      {entry.role === "user" ? session.patientName : "AI assistant"}
+              <div className="space-y-1.5">
+                <p className="text-xs text-[#465A63]">
+                  {excludeAiMessages
+                    ? `Showing ${patientOnlyCount} patient ${patientOnlyCount === 1 ? "response" : "responses"} only`
+                    : `Showing all ${session.aiTranscript.length} messages (patient and AI)`}
+                </p>
+                <div className="max-h-[42vh] space-y-2.5 overflow-y-auto rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3">
+                  {visibleAiTranscript.length === 0 ? (
+                    <p className="py-4 text-center text-sm text-[#465A63]">
+                      No patient messages recorded in this AI chat.
                     </p>
-                    <p className="whitespace-pre-wrap break-words text-[#263840]">
-                      {entry.content}
-                    </p>
-                  </div>
-                ))}
+                  ) : (
+                    visibleAiTranscript.map((entry, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-md border border-[#B7CCD3]/70 bg-white px-3 py-2 text-sm leading-relaxed"
+                      >
+                        <p className="mb-0.5 text-xs font-medium text-[#0B5F73]">
+                          {entry.role === "user" ? session.patientName : "AI assistant"}
+                        </p>
+                        <p className="whitespace-pre-wrap break-words text-[#263840]">
+                          {entry.content}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             )}
           </div>
