@@ -36,9 +36,11 @@ export function HospitalAffiliationField({
   const [results, setResults] = useState<HospitalOption[]>([]);
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [searchedOnce, setSearchedOnce] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submittedName, setSubmittedName] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState(false);
   const skipNextRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -62,26 +64,35 @@ export function HospitalAffiliationField({
     if (q.length < 2) {
       setResults([]);
       setOpen(false);
+      setSearchedOnce(false);
       return;
     }
 
+    let cancelled = false;
     const timer = window.setTimeout(async () => {
       setSearching(true);
       try {
         const pattern = safeIlikePattern(q);
-        let query = db
-          .from("hospitals")
-          .select("id, name, state, lga, address, is_verified")
-          .ilike("name", pattern)
-          .order("is_verified", { ascending: false })
-          .order("name", { ascending: true })
-          .limit(8);
+        const runSearch = async (restrictState: boolean) => {
+          let query = db
+            .from("hospitals")
+            .select("id, name, state, lga, address, is_verified")
+            .ilike("name", pattern)
+            .order("is_verified", { ascending: false })
+            .order("name", { ascending: true })
+            .limit(8);
+          if (restrictState && stateHint) {
+            query = query.eq("state", stateHint);
+          }
+          return await query;
+        };
 
-        if (stateHint) {
-          query = query.eq("state", stateHint);
+        let { data, error } = await runSearch(Boolean(stateHint));
+        if (!error && (!data || data.length === 0) && stateHint) {
+          ({ data, error } = await runSearch(false));
         }
 
-        const { data, error } = await query;
+        if (cancelled) return;
         if (error) {
           setResults([]);
           return;
@@ -89,14 +100,18 @@ export function HospitalAffiliationField({
         const rows = (data || []) as HospitalOption[];
         setResults(rows);
         setOpen(rows.length > 0);
+        setSearchedOnce(true);
       } catch {
-        setResults([]);
+        if (!cancelled) setResults([]);
       } finally {
-        setSearching(false);
+        if (!cancelled) setSearching(false);
       }
     }, 250);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [value, stateHint]);
 
   const trimmed = value.trim();
@@ -110,8 +125,14 @@ export function HospitalAffiliationField({
 
   const handleRequestAdd = async () => {
     if (!trimmed || submitting) return;
+    if (!userId) {
+      setStatusError(true);
+      setStatusMessage("Please sign in again before submitting a hospital request.");
+      return;
+    }
     setSubmitting(true);
     setStatusMessage(null);
+    setStatusError(false);
     try {
       const { error } = await db.from("hospitals").insert({
         name: trimmed,
@@ -120,18 +141,21 @@ export function HospitalAffiliationField({
         address: addressHint || null,
         source: "user_submitted",
         is_verified: false,
-        created_by: userId || null,
+        created_by: userId,
       });
 
       if (error) {
-        setStatusMessage("Hospital name saved to your profile. Admin review can be completed later.");
+        setStatusError(true);
+        setStatusMessage("Could not send the directory request right now. The name is still saved on your profile.");
       } else {
         setSubmittedName(trimmed);
-        setStatusMessage("Submitted to the directory for verification and saved to your profile.");
+        setStatusError(false);
+        setStatusMessage("Request saved. Platform admins see it under Approvals → Hospital addition requests.");
       }
       setOpen(false);
     } catch {
-      setStatusMessage("Hospital name saved to your profile.");
+      setStatusError(true);
+      setStatusMessage("Could not send the directory request right now. The name is still saved on your profile.");
     } finally {
       setSubmitting(false);
     }
@@ -155,7 +179,11 @@ export function HospitalAffiliationField({
       />
 
       {searching && (
-        <p className="text-xs text-[#465A63]">Searching accredited hospitals...</p>
+        <p className="text-xs text-[#465A63]">Searching directory...</p>
+      )}
+
+      {!searching && searchedOnce && results.length === 0 && trimmed.length >= 2 && (
+        <p className="text-xs text-[#465A63]">No matching hospital found yet.</p>
       )}
 
       {open && results.length > 0 && (
@@ -206,8 +234,8 @@ export function HospitalAffiliationField({
       )}
 
       {statusMessage && (
-        <p className="flex items-center gap-1.5 text-xs text-[#263840]">
-          <Check size={13} strokeWidth={1.8} className="shrink-0 text-[#0B5F73]" />
+        <p className={`flex items-center gap-1.5 text-xs ${statusError ? "text-red-700" : "text-[#263840]"}`}>
+          {!statusError && <Check size={13} strokeWidth={1.8} className="shrink-0 text-[#0B5F73]" />}
           <span>{statusMessage}</span>
         </p>
       )}

@@ -15,6 +15,7 @@ import {
   type PartnerApplication,
 } from '@/services/api/admin.service';
 import { ApprovalDetailDialog } from '@/components/admin/ApprovalDetailDialog';
+import { PendingHospitalsCard } from '@/components/admin/PendingHospitalsCard';
 import { RejectApplicationDialog } from '@/components/admin/RejectApplicationDialog';
 import { PageHeader } from '@/components/clinical/PageHeader';
 import { MetricTile } from '@/components/clinical/MetricTile';
@@ -151,6 +152,8 @@ const AdminApprovals: React.FC = () => {
         <MetricTile label="Rejected" value={counts.rejected} />
         <MetricTile label="Needs audit" value={counts.needsAudit} />
       </div>
+
+      <PendingHospitalsCard />
 
       <Card className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

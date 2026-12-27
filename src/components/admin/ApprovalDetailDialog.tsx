@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, ExternalLink, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { AppSpinner } from '@/components/ui/AppSpinner';
@@ -40,6 +40,7 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
   onOpenReject,
 }) => {
   const [openingKey, setOpeningKey] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ key: string; url: string; mimeType?: string } | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
 
   if (!item) return null;
@@ -49,9 +50,14 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
 
   const handleInspectDocument = async (
     key: string,
-    uploaded: { storagePath?: string; bucket?: string; dataUrl?: string },
+    uploaded: { storagePath?: string; bucket?: string; dataUrl?: string; mimeType?: string },
   ) => {
     setDocError(null);
+    if (previewDoc?.key === key) {
+      setPreviewDoc(null);
+      return;
+    }
+
     if (uploaded.storagePath) {
       setOpeningKey(key);
       try {
@@ -59,10 +65,10 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
           .from(uploaded.bucket || 'verification-documents')
           .createSignedUrl(uploaded.storagePath, 60);
         if (error || !data?.signedUrl) {
-          setDocError('Could not generate a secure download link for this document.');
+          setDocError('Could not generate a secure preview link for this document.');
           return;
         }
-        window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+        setPreviewDoc({ key, url: data.signedUrl, mimeType: uploaded.mimeType });
       } finally {
         setOpeningKey(null);
       }
@@ -70,7 +76,7 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
     }
 
     if (uploaded.dataUrl) {
-      window.open(uploaded.dataUrl, '_blank', 'noopener,noreferrer');
+      setPreviewDoc({ key, url: uploaded.dataUrl, mimeType: uploaded.mimeType });
     }
   };
 
@@ -118,33 +124,76 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
             <div className="space-y-2">
               {requirements.map((doc) => {
                 const uploaded = item.verification_documents?.[doc.key];
+                const isPreviewOpen = previewDoc?.key === doc.key;
                 return (
                   <div
                     key={doc.key}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-white px-3 py-2"
+                    className="space-y-2 rounded-lg border border-border bg-white px-3 py-2"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-foreground">{doc.label}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">{doc.description}</p>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-foreground">{doc.label}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">{doc.description}</p>
+                      </div>
+                      {!documentsAvailable ? (
+                        <StatusBadge tone="neutral" label="Pending" />
+                      ) : uploaded?.storagePath || uploaded?.dataUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleInspectDocument(doc.key, uploaded)}
+                          disabled={openingKey === doc.key}
+                          className="text-xs font-medium text-primary hover:underline whitespace-nowrap disabled:opacity-60"
+                        >
+                          {openingKey === doc.key ? 'Loading...' : isPreviewOpen ? 'Hide preview' : 'Preview'}
+                        </button>
+                      ) : (
+                        <StatusBadge tone="danger" label="Missing" />
+                      )}
                     </div>
-                    {!documentsAvailable ? (
-                      <StatusBadge tone="neutral" label="Pending" />
-                    ) : uploaded?.storagePath || uploaded?.dataUrl ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleInspectDocument(doc.key, uploaded)}
-                        disabled={openingKey === doc.key}
-                        className="text-xs font-medium text-primary hover:underline whitespace-nowrap disabled:opacity-60"
-                      >
-                        {openingKey === doc.key ? 'Opening...' : 'Inspect file'}
-                      </button>
-                    ) : (
-                      <StatusBadge tone="danger" label="Missing" />
+                    {isPreviewOpen && previewDoc && (
+                      <div className="space-y-1.5 border-t border-border pt-2">
+                        {previewDoc.mimeType?.startsWith('image/') ? (
+                          <img
+                            src={previewDoc.url}
+                            alt={doc.label}
+                            className="max-h-72 w-full rounded-md border border-border bg-[#F4F8F9] object-contain"
+                          />
+                        ) : null}
+                        <a
+                          href={previewDoc.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        >
+                          Open full file in new tab
+                          <ExternalLink size={12} strokeWidth={1.6} />
+                        </a>
+                      </div>
                     )}
                   </div>
                 );
               })}
             </div>
+            {item.role === 'Doctor' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#B7CCD3] bg-white px-3 py-2 text-xs text-[#263840]">
+                <span>
+                  Cross-check folio number{' '}
+                  <strong className="font-mono text-[#0C1A21]">
+                    {String(item.partner_data?.license_number || 'not entered')}
+                  </strong>{' '}
+                  free on the MDCN portal:
+                </span>
+                <a
+                  href="https://portal.mdcn.gov.ng"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-[#0B5F73] hover:underline"
+                >
+                  portal.mdcn.gov.ng
+                  <ExternalLink size={12} strokeWidth={1.6} />
+                </a>
+              </div>
+            )}
             {docError && (
               <p className="text-xs text-red-700">{docError}</p>
             )}

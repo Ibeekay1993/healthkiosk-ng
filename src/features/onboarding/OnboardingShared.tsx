@@ -1,5 +1,6 @@
-import React from "react";
-import { AlertCircle, ArrowRight, ChevronLeft } from "lucide-react";
+import React, { useState } from "react";
+import { AlertCircle, ArrowRight, ChevronLeft, Eye, Trash2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { AppSpinner } from "@/components/ui/AppSpinner";
 import { ALLOWED_DOC_ACCEPT } from "@/lib/secureUpload";
@@ -76,7 +77,35 @@ export const VerificationDocumentUploads = ({
   onUpload: (field: string, file: File | null) => void;
 }) => {
   const documentRequirements = getVerificationRequirements(userRole);
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewMime, setPreviewMime] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
   if (!documentRequirements.length) return null;
+
+  const handleTogglePreview = async (key: string, doc: OnboardingUploadedDoc) => {
+    setPreviewError(null);
+    if (previewKey === key) {
+      setPreviewKey(null);
+      setPreviewUrl(null);
+      setPreviewMime(null);
+      return;
+    }
+
+    if (doc.storagePath) {
+      const { data, error } = await supabase.storage
+        .from(doc.bucket || "verification-documents")
+        .createSignedUrl(doc.storagePath, 60);
+      if (error || !data?.signedUrl) {
+        setPreviewError("Could not load preview. Please try again.");
+        return;
+      }
+      setPreviewKey(key);
+      setPreviewUrl(data.signedUrl);
+      setPreviewMime(doc.mimeType);
+    }
+  };
 
   return (
     <div className="space-y-4 rounded-xl border border-[#B7CCD3] bg-[#DDECEF]/45 p-4">
@@ -90,6 +119,7 @@ export const VerificationDocumentUploads = ({
         {documentRequirements.map((doc) => {
           const uploaded = verificationDocuments[doc.key];
           const isUploading = Boolean(uploadingFields[doc.key]);
+          const isPreviewing = previewKey === doc.key && Boolean(previewUrl);
           return (
             <div key={doc.key} className="space-y-1.5">
               <label className="block text-sm font-medium text-[#0C1A21]">
@@ -102,6 +132,10 @@ export const VerificationDocumentUploads = ({
                 disabled={isUploading}
                 onChange={(e) => {
                   const file = e.target.files?.[0] || null;
+                  if (previewKey === doc.key) {
+                    setPreviewKey(null);
+                    setPreviewUrl(null);
+                  }
                   onUpload(doc.key, file);
                   e.target.value = "";
                 }}
@@ -116,9 +150,60 @@ export const VerificationDocumentUploads = ({
                 </p>
               )}
               {!isUploading && uploaded?.name && (
-                <p className="text-sm font-medium text-[#0B5F73]">
-                  Verified &amp; stored: {uploaded.name}
-                </p>
+                <div className="space-y-2 rounded-lg border border-[#B7CCD3] bg-white px-3 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="min-w-0 truncate font-medium text-[#0B5F73]">
+                      Saved: {uploaded.name}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      {uploaded.storagePath && (
+                        <button
+                          type="button"
+                          onClick={() => void handleTogglePreview(doc.key, uploaded)}
+                          className="inline-flex items-center gap-1 font-medium text-[#0C1A21] hover:text-[#0B5F73]"
+                        >
+                          <Eye size={13} strokeWidth={1.6} />
+                          {isPreviewing ? "Hide preview" : "Preview"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (previewKey === doc.key) {
+                            setPreviewKey(null);
+                            setPreviewUrl(null);
+                          }
+                          onUpload(doc.key, null);
+                        }}
+                        className="inline-flex items-center gap-1 text-[#465A63] hover:text-red-700"
+                      >
+                        <Trash2 size={13} strokeWidth={1.6} />
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  {isPreviewing && previewUrl && (
+                    previewMime?.startsWith("image/") ? (
+                      <img
+                        src={previewUrl}
+                        alt={doc.label}
+                        className="max-h-56 w-auto rounded-md border border-[#B7CCD3] object-contain"
+                      />
+                    ) : (
+                      <a
+                        href={previewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex text-xs font-medium text-[#0B5F73] hover:underline"
+                      >
+                        Open PDF preview in new tab
+                      </a>
+                    )
+                  )}
+                </div>
+              )}
+              {previewError && (
+                <p className="text-xs text-red-700">{previewError}</p>
               )}
               {errors[doc.key] && (
                 <p className="flex items-center gap-1 text-sm text-red-700">
