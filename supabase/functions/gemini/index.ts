@@ -9,9 +9,10 @@ import {
 const MAX_HISTORY_ITEMS = 20;
 const MAX_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB raw image limit
 
-const DEFAULT_GROQ_CHAT_MODEL = "llama-3.1-8b-instant";
+const DEFAULT_GROQ_CHAT_MODEL = "openai/gpt-oss-20b";
+const FALLBACK_GROQ_CHAT_MODEL = "openai/gpt-oss-120b";
 const DEFAULT_GROQ_VISION_MODEL = "qwen/qwen3.8-27b";
-const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+const DEFAULT_GEMINI_MODELS = ["gemini-2.5-flash", "gemini-flash-latest"];
 
 type ProviderId = "groq" | "gemini";
 
@@ -22,9 +23,30 @@ interface TriageMessage {
 
 class ProviderHttpError extends Error {
   status: number;
+  provider: string;
   constructor(provider: string, status: number, detail = "") {
-    super(`${provider} API error (${status})${detail ? `: ${detail}` : ""}`);
+    const cleanDetail = detail.replace(/\s+/g, " ").trim().slice(0, 180);
+    super(`${provider} API error (${status})${cleanDetail ? `: ${cleanDetail}` : ""}`);
     this.status = status;
+    this.provider = provider;
+  }
+}
+
+async function readUpstreamErrorDetail(resp: Response): Promise<string> {
+  try {
+    const raw = await resp.text();
+    if (!raw) return "";
+    try {
+      const parsed = JSON.parse(raw) as { error?: { message?: string } | string; message?: string };
+      if (typeof parsed?.error === "string") return parsed.error;
+      if (typeof parsed?.error?.message === "string") return parsed.error.message;
+      if (typeof parsed?.message === "string") return parsed.message;
+    } catch {
+      return raw.slice(0, 160);
+    }
+    return raw.slice(0, 160);
+  } catch {
+    return "";
   }
 }
 
@@ -71,7 +93,7 @@ async function callGeminiVision(
     }),
   });
   if (!resp.ok) {
-    throw new ProviderHttpError("Gemini vision", resp.status);
+    throw new ProviderHttpError(`Gemini vision (${model})`, resp.status, await readUpstreamErrorDetail(resp));
   }
   const data = await resp.json();
   return (
@@ -111,7 +133,7 @@ async function callGroqVision(
     }),
   });
   if (!resp.ok) {
-    throw new ProviderHttpError("Groq vision", resp.status);
+    throw new ProviderHttpError(`Groq vision (${model})`, resp.status, await readUpstreamErrorDetail(resp));
   }
   const data = await resp.json();
   return (
@@ -144,7 +166,7 @@ async function callGeminiChat(
     }),
   });
   if (!resp.ok) {
-    throw new ProviderHttpError("Gemini chat", resp.status);
+    throw new ProviderHttpError(`Gemini chat (${model})`, resp.status, await readUpstreamErrorDetail(resp));
   }
   const data = await resp.json();
   return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
@@ -156,25 +178,31 @@ async function callGroqChat(
   systemInstruction: string,
   history: TriageMessage[],
 ): Promise<string> {
+  const payload: Record<string, unknown> = {
+    model,
+    temperature: 0.3,
+    max_completion_tokens: 1024,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: systemInstruction },
+      ...history.map((msg) => ({ role: msg.role, content: msg.content })),
+    ],
+  };
+
+  if (model.startsWith("openai/gpt-oss-")) {
+    payload.reasoning_effort = "low";
+  }
+
   const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
-    body: JSON.stringify({
-      model,
-      temperature: 0.3,
-      max_tokens: 512,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemInstruction },
-        ...history.map((msg) => ({ role: msg.role, content: msg.content })),
-      ],
-    }),
+    body: JSON.stringify(payload),
   });
   if (!resp.ok) {
-    throw new ProviderHttpError("Groq chat", resp.status);
+    throw new ProviderHttpError(`Groq chat (${model})`, resp.status, await readUpstreamErrorDetail(resp));
   }
   const data = await resp.json();
   return data?.choices?.[0]?.message?.content || "";
@@ -220,9 +248,13 @@ serve(async (req) => {
     }
 
     const groqChatModel = Deno.env.get("GROQ_CHAT_MODEL")?.trim() || DEFAULT_GROQ_CHAT_MODEL;
+    const groqChatModels = Array.from(new Set([groqChatModel, FALLBACK_GROQ_CHAT_MODEL]));
     const groqVisionModel =
       Deno.env.get("GROQ_VISION_MODEL")?.trim() || DEFAULT_GROQ_VISION_MODEL;
-    const geminiModel = Deno.env.get("GEMINI_MODEL")?.trim() || DEFAULT_GEMINI_MODEL;
+    const geminiEnvModel = Deno.env.get("GEMINI_MODEL")?.trim();
+    const geminiModels = Array.from(
+      new Set(geminiEnvModel ? [geminiEnvModel, ...DEFAULT_GEMINI_MODELS] : DEFAULT_GEMINI_MODELS),
+    );
     const primaryOverride = Deno.env.get("AI_PRIMARY_PROVIDER")?.trim().toLowerCase();
 
     const body = await req.json();
@@ -256,18 +288,24 @@ IMPORTANT: This is NOT a definitive medical diagnosis. Always advise consulting 
       );
 
       let lastErr: unknown = null;
+      const errors: string[] = [];
       for (const provider of visionProviders) {
-        try {
-          const text =
-            provider === "gemini"
-              ? await callGeminiVision(geminiKey, geminiModel, visionPrompt, imageBase64)
-              : await callGroqVision(groqKey, groqVisionModel, visionPrompt, imageBase64);
-          return new Response(JSON.stringify({ text, provider }), {
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        } catch (err) {
-          lastErr = err;
-          console.warn(`Vision provider ${provider} failed, trying fallback:`, err);
+        const modelsToTry = provider === "gemini" ? geminiModels : [groqVisionModel];
+        for (const model of modelsToTry) {
+          try {
+            const text =
+              provider === "gemini"
+                ? await callGeminiVision(geminiKey, model, visionPrompt, imageBase64)
+                : await callGroqVision(groqKey, model, visionPrompt, imageBase64);
+            return new Response(JSON.stringify({ text, provider, model }), {
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          } catch (err) {
+            lastErr = err;
+            const msg = err instanceof Error ? err.message : String(err);
+            errors.push(msg);
+            console.warn(`Vision provider ${provider}/${model} failed, trying fallback:`, msg);
+          }
         }
       }
 
@@ -277,7 +315,13 @@ IMPORTANT: This is NOT a definitive medical diagnosis. Always advise consulting 
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
-      throw lastErr instanceof Error ? lastErr : new Error("Vision analysis failed.");
+      console.error("All vision providers failed:", errors.join(" | "));
+      return new Response(
+        JSON.stringify({
+          error: "Image analysis service is currently unavailable on the server.",
+        }),
+        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
 
     // 2. Chat / Triage intake mode (strictly minimize PII sent to external LLM; prefers Groq for speed, fails over to Gemini)
@@ -330,18 +374,27 @@ Respond strictly in valid JSON:
     );
 
     let lastErr: unknown = null;
+    const errors: string[] = [];
     for (const provider of chatProviders) {
-      try {
-        const rawText =
-          provider === "groq"
-            ? await callGroqChat(groqKey, groqChatModel, systemInstruction, sanitizedHistory)
-            : await callGeminiChat(geminiKey, geminiModel, systemInstruction, sanitizedHistory);
-        return new Response(JSON.stringify({ ...parseTriagePayload(rawText), provider }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      } catch (err) {
-        lastErr = err;
-        console.warn(`Chat provider ${provider} failed, trying fallback:`, err);
+      const modelsToTry = provider === "groq" ? groqChatModels : geminiModels;
+      for (const model of modelsToTry) {
+        try {
+          const rawText =
+            provider === "groq"
+              ? await callGroqChat(groqKey, model, systemInstruction, sanitizedHistory)
+              : await callGeminiChat(geminiKey, model, systemInstruction, sanitizedHistory);
+          if (!rawText.trim()) {
+            throw new ProviderHttpError(`${provider} chat (${model})`, 502, "empty response");
+          }
+          return new Response(JSON.stringify({ ...parseTriagePayload(rawText), provider, model }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        } catch (err) {
+          lastErr = err;
+          const msg = err instanceof Error ? err.message : String(err);
+          errors.push(msg);
+          console.warn(`Chat provider ${provider}/${model} failed, trying fallback:`, msg);
+        }
       }
     }
 
@@ -351,7 +404,13 @@ Respond strictly in valid JSON:
         { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-    throw lastErr instanceof Error ? lastErr : new Error("AI service error.");
+    console.error("All chat providers failed:", errors.join(" | "));
+    return new Response(
+      JSON.stringify({
+        error: "AI triage is currently unavailable on the server. Tap \"Request doctor\" or \"Move to doctor\" to connect with a clinician.",
+      }),
+      { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
   } catch (error) {
     const status = getErrorStatus(error);
     console.error("AI triage edge function error:", error);

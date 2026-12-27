@@ -171,7 +171,10 @@ const Register: React.FC = () => {
       setError("Password must be at least 8 characters long.");
       return;
     }
-    if (password !== confirmPassword) {
+    const matchesConfirm =
+      password.length === confirmPassword.length &&
+      Array.from(password).every((ch, idx) => ch === confirmPassword[idx]);
+    if (!matchesConfirm) {
       setError("Passwords do not match.");
       return;
     }

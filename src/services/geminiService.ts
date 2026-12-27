@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { extractEdgeFunctionErrorMessage } from '@/lib/supabaseFunctionErrors';
 
 export interface MessageInput {
   role: string;
@@ -17,6 +18,7 @@ export interface ConsultationResponse {
   triageSummary?: string;
   recommendedSpecialty?: string;
   groundingChunks?: Array<Record<string, unknown>>;
+  error?: boolean;
 }
 
 export const getHealthConsultation = async (
@@ -28,7 +30,17 @@ export const getHealthConsultation = async (
       body: { history, currentVitals },
     });
 
-    if (error) throw error;
+    if (error) {
+      const serverMessage = await extractEdgeFunctionErrorMessage(
+        error,
+        'AI triage is temporarily unavailable on the server. Tap "Request doctor" to connect directly.',
+      );
+      throw new Error(serverMessage);
+    }
+
+    if (data?.error) {
+      throw new Error(String(data.error));
+    }
 
     return {
       text: data?.text || 'How are you feeling today?',
@@ -38,10 +50,18 @@ export const getHealthConsultation = async (
       groundingChunks: Array.isArray(data?.groundingChunks) ? data.groundingChunks : undefined,
     };
   } catch (error) {
-    console.error('Gemini Error:', error);
+    console.error('AI Triage Error:', error);
+    const rawMsg = error instanceof Error ? error.message.trim() : '';
+    const isLikelyOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const message = isLikelyOffline
+      ? 'You appear to be offline. Reconnect and try again.'
+      : rawMsg && rawMsg !== 'Failed to fetch'
+        ? rawMsg
+        : 'AI triage is temporarily unavailable. Tap "Move to doctor" or "Request doctor" to speak with a clinician directly.';
     return {
-      text: 'Connection to health service is unstable. Please check your network.',
+      text: message,
       isReadyForResolution: false,
+      error: true,
     };
   }
 };
@@ -72,10 +92,18 @@ export const analyzeHealthImage = async (base64Image: string): Promise<string> =
     const { data, error } = await supabase.functions.invoke('gemini', {
       body: { mode: 'vision', imageBase64: base64Image },
     });
-    if (error) throw error;
+    if (error) {
+      const serverMessage = await extractEdgeFunctionErrorMessage(
+        error,
+        'Image analysis is temporarily unavailable on the server. Please try again later.',
+      );
+      throw new Error(serverMessage);
+    }
     return data?.text || 'Could not analyze the image.';
   } catch (error) {
     console.error('AI Vision Error:', error);
-    return 'Error processing image. Please try again.';
+    return error instanceof Error && error.message
+      ? error.message
+      : 'Error processing image. Please try again.';
   }
 };
