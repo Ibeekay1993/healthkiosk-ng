@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { getHealthConsultation } from "@/services/geminiService";
+import { getHealthConsultation, summarizeAiTriageForDoctor } from "@/services/geminiService";
 import {
   ConsultationService,
   isUuid,
@@ -72,6 +72,9 @@ export function useConsultationSession({
   const [isConfirmingDone, setIsConfirmingDone] = useState(false);
   const [isCompletingDoctor, setIsCompletingDoctor] = useState(false);
   const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [aiRecommendedSpecialty, setAiRecommendedSpecialty] = useState<string | null>(null);
+  const [aiSeverity, setAiSeverity] = useState<string | null>(null);
+  const [isSummarizingAi, setIsSummarizingAi] = useState(false);
   const [aiTranscript, setAiTranscript] = useState<AiTranscriptEntry[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -88,6 +91,8 @@ export function useConsultationSession({
       setConsultationStatus(loaded.status);
       setStage(loaded.stage);
       setAiSummary(loaded.aiSummary);
+      setAiRecommendedSpecialty(loaded.aiRecommendedSpecialty);
+      setAiSeverity(loaded.aiSeverity);
       setAiTranscript(loaded.aiTranscript);
       if (loaded.paymentMethod) setSelectedPaymentRail(loaded.paymentMethod);
       if (loaded.patientName) setPatientName(loaded.patientName);
@@ -464,6 +469,29 @@ export function useConsultationSession({
     }
   };
 
+  const handleGenerateAiSummary = async () => {
+    if (!aiTranscript.length || isSummarizingAi) return;
+    setIsSummarizingAi(true);
+    try {
+      const result = await summarizeAiTriageForDoctor(aiTranscript, []);
+      setAiSummary(result.summary);
+      setAiRecommendedSpecialty(result.recommendedSpecialty);
+      if (isUuid(consultationId)) {
+        await ConsultationService.saveAiTriageSummary({
+          consultationId,
+          summary: result.summary,
+          recommendedSpecialty: result.recommendedSpecialty,
+          severity: aiSeverity,
+        });
+      }
+      toast({ title: "AI summary updated" });
+    } catch {
+      toast({ title: "Could not summarize AI chat", variant: "destructive" });
+    } finally {
+      setIsSummarizingAi(false);
+    }
+  };
+
   return {
     messages,
     input,
@@ -478,13 +506,17 @@ export function useConsultationSession({
     consultationId,
     consultationStatus,
     aiSummary,
+    aiRecommendedSpecialty,
+    aiSeverity,
     aiTranscript,
+    isSummarizingAi,
     selectedPaymentRail,
     setSelectedPaymentRail,
     isConfirmingDone,
     isCompletingDoctor,
     messagesEndRef,
     handleDoctorHandoff,
+    handleGenerateAiSummary,
     handleSend,
     handleDoctorComplete,
     handleConfirmDone,

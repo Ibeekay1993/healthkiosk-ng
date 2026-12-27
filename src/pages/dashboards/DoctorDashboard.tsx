@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/clinical/EmptyState';
 import {
   Activity,
   Bell,
+  Bot,
   Calendar,
   Clock,
   FileText,
@@ -33,6 +34,12 @@ interface DoctorConsultationItem {
   severity?: string | null;
   symptoms?: string | null;
   notes?: string | null;
+  ai_triage_result?: {
+    summary?: string | null;
+    recommendedSpecialty?: string | null;
+    severity?: string | null;
+  } | null;
+  chat_transcript?: unknown;
   self_reported_info?: {
     primaryComplaint?: string;
   } | null;
@@ -42,6 +49,20 @@ interface DoctorConsultationItem {
     gender?: string | null;
     blood_group?: string | null;
   } | null;
+}
+
+function getAiBrief(c: DoctorConsultationItem) {
+  const aiSummary =
+    typeof c.ai_triage_result?.summary === 'string' && c.ai_triage_result.summary.trim()
+      ? c.ai_triage_result.summary.trim()
+      : null;
+  const specialty =
+    typeof c.ai_triage_result?.recommendedSpecialty === 'string' &&
+    c.ai_triage_result.recommendedSpecialty.trim()
+      ? c.ai_triage_result.recommendedSpecialty.trim()
+      : null;
+  const transcriptCount = Array.isArray(c.chat_transcript) ? c.chat_transcript.length : 0;
+  return { aiSummary, specialty, transcriptCount };
 }
 
 const DoctorDashboard: React.FC = () => {
@@ -282,9 +303,30 @@ const DoctorDashboard: React.FC = () => {
                         <p className="font-mono text-sm font-medium text-[#465A63]">
                           Wait {getWaitTime(c.created_at)} · {c.patients?.gender || 'N/A'} · Blood {c.patients?.blood_group || 'N/A'}
                         </p>
-                        {c.symptoms && (
-                          <p className="line-clamp-2 pt-1 text-sm text-[#263840]">{c.symptoms}</p>
-                        )}
+                        {(() => {
+                          const { aiSummary, specialty, transcriptCount } = getAiBrief(c as DoctorConsultationItem);
+                          const displaySummary = aiSummary || c.symptoms;
+                          if (!displaySummary) return null;
+                          return (
+                            <div className="mt-2 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-2 text-xs text-[#263840]">
+                              <div className="mb-0.5 flex flex-wrap items-center gap-2 font-medium text-[#0B5F73]">
+                                <span className="inline-flex items-center gap-1">
+                                  <Bot size={13} strokeWidth={1.6} />
+                                  {aiSummary ? 'AI triage summary' : 'Reported symptoms'}
+                                </span>
+                                {specialty && (
+                                  <span className="text-[#465A63]">· {specialty}</span>
+                                )}
+                                {transcriptCount > 0 && (
+                                  <span className="font-mono text-[11px] text-[#465A63]">
+                                    · {transcriptCount} AI messages
+                                  </span>
+                                )}
+                              </div>
+                              <p className="line-clamp-3 leading-relaxed">{displaySummary}</p>
+                            </div>
+                          );
+                        })()}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <Button
@@ -376,11 +418,26 @@ const DoctorDashboard: React.FC = () => {
                       />
                     </div>
 
-                    {app.self_reported_info?.primaryComplaint && (
-                      <p className="text-sm leading-relaxed text-[#263840]">
-                        {app.self_reported_info.primaryComplaint}
-                      </p>
-                    )}
+                    {(() => {
+                      const { aiSummary, specialty, transcriptCount } = getAiBrief(app as DoctorConsultationItem);
+                      const text = aiSummary || app.self_reported_info?.primaryComplaint || app.symptoms;
+                      if (!text) return null;
+                      return (
+                        <div className="rounded-md border border-[#B7CCD3] bg-white px-3 py-2 text-xs text-[#263840]">
+                          <div className="mb-0.5 flex flex-wrap items-center gap-1.5 font-medium text-[#0B5F73]">
+                            <Bot size={12} strokeWidth={1.6} />
+                            <span>{aiSummary ? 'AI summary' : 'Intake note'}</span>
+                            {specialty && <span className="text-[#465A63]">· {specialty}</span>}
+                            {transcriptCount > 0 && (
+                              <span className="font-mono text-[11px] text-[#465A63]">
+                                ({transcriptCount})
+                              </span>
+                            )}
+                          </div>
+                          <p className="line-clamp-3 leading-relaxed">{text}</p>
+                        </div>
+                      );
+                    })()}
 
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Button

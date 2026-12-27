@@ -38,6 +38,8 @@ export interface LoadedConsultation {
   stage: ConsultationStage;
   messages: ConsultationMessage[];
   aiSummary: string | null;
+  aiRecommendedSpecialty: string | null;
+  aiSeverity: string | null;
   aiTranscript: AiTranscriptEntry[];
 }
 
@@ -81,7 +83,12 @@ export const ConsultationService = {
       symptoms: string | null;
       payment_method: string | null;
       chat_transcript?: unknown;
-      ai_triage_result?: { summary?: string | null; recommendedSpecialty?: string | null } | null;
+      severity?: string | null;
+      ai_triage_result?: {
+        summary?: string | null;
+        recommendedSpecialty?: string | null;
+        severity?: string | null;
+      } | null;
       patients?: { full_name?: string | null } | null;
       doctors?: { full_name?: string | null; specialization?: string | null } | null;
     };
@@ -138,7 +145,24 @@ export const ConsultationService = {
             }))
           : [];
 
-    const aiSummary = c.ai_triage_result?.summary || c.symptoms || null;
+    const rawSummary = typeof c.ai_triage_result?.summary === 'string'
+      ? c.ai_triage_result.summary.trim()
+      : '';
+    const lastAiEntry = [...aiTranscript]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.role === 'model' &&
+          entry.content.trim().length > 20 &&
+          !/connection to health service|having trouble connecting|i'm connecting you/i.test(
+            entry.content,
+          ),
+      );
+    const aiSummary =
+      rawSummary ||
+      (lastAiEntry ? lastAiEntry.content.trim() : null) ||
+      c.symptoms ||
+      null;
 
     return {
       id: c.id,
@@ -156,6 +180,8 @@ export const ConsultationService = {
       stage,
       messages,
       aiSummary,
+      aiRecommendedSpecialty: c.ai_triage_result?.recommendedSpecialty || null,
+      aiSeverity: c.ai_triage_result?.severity || c.severity || null,
       aiTranscript,
     };
   },
@@ -253,9 +279,28 @@ export const ConsultationService = {
     });
   },
 
+  async saveAiTriageSummary(params: {
+    consultationId: string;
+    summary: string;
+    recommendedSpecialty: string;
+    severity?: string | null;
+  }): Promise<void> {
+    await supabase
+      .from('consultations')
+      .update({
+        ai_triage_result: {
+          summary: params.summary,
+          recommendedSpecialty: params.recommendedSpecialty,
+          ...(params.severity ? { severity: params.severity } : {}),
+        },
+      })
+      .eq('id', params.consultationId);
+  },
+
   async handoffToDoctor(params: {
     consultationId: string;
     symptoms: string;
+    aiSummary?: string;
     specialty: string;
     severity: string;
     paymentMethod: PaymentRailId;
@@ -265,8 +310,9 @@ export const ConsultationService = {
       .update({
         symptoms: params.symptoms,
         ai_triage_result: {
-          summary: params.symptoms,
+          summary: params.aiSummary || params.symptoms,
           recommendedSpecialty: params.specialty,
+          severity: params.severity,
         },
         status: 'awaiting_doctor',
         payment_method: params.paymentMethod,

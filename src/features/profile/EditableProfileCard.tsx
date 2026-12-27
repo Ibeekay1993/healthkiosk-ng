@@ -4,6 +4,7 @@ import { Edit, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppSpinner } from "@/components/ui/AppSpinner";
 import { Input } from "@/components/ui/input";
+import { DateOfBirthField } from "@/components/ui/DateOfBirthField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -35,6 +36,15 @@ export const InfoRow: React.FC<InfoRowProps> = ({
   const stringVal = value === null || value === undefined ? "" : String(value);
 
   const renderInput = () => {
+    if (name === "date_of_birth") {
+      return (
+        <DateOfBirthField
+          value={stringVal}
+          onChange={(val) => onChange({ target: { name, value: val } })}
+        />
+      );
+    }
+
     if (name === "lga") {
       const selectedState = typeof formData?.state === "string" ? formData.state : "";
       const lgaOptions = selectedState

@@ -16,7 +16,9 @@ export const DoctorService = {
       doctorId
         ? supabase
             .from('consultations')
-            .select('id, patient_id, created_at, status, severity, symptoms, consultation_fee, patients(id, full_name)')
+            .select(
+              'id, patient_id, created_at, status, severity, symptoms, consultation_fee, ai_triage_result, chat_transcript, self_reported_info, patients(id, full_name)',
+            )
             .eq('doctor_id', doctorId)
             .eq('status', 'in_progress')
             .order('created_at', { ascending: false })
@@ -25,7 +27,9 @@ export const DoctorService = {
 
       supabase
         .from('consultations')
-        .select('id, patient_id, created_at, status, severity, symptoms, consultation_fee, patients(id, full_name, blood_group, gender)')
+        .select(
+          'id, patient_id, created_at, status, severity, symptoms, consultation_fee, ai_triage_result, chat_transcript, self_reported_info, patients(id, full_name, blood_group, gender)',
+        )
         .in('status', ['awaiting_doctor', 'pending'])
         .order('created_at', { ascending: true })
         .limit(20),

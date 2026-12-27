@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Message } from '@/types';
 import type { PreConsultationSubmission } from '@/types/domain';
-import { getHealthConsultation } from '@/services/geminiService';
+import { getHealthConsultation, summarizeAiTriageForDoctor } from '@/services/geminiService';
 import { ConsultationService, isUuid } from '@/services/api/consultation.service';
 import { defaultPaymentRail } from '@/lib/paymentRails';
 import { Button } from '@/components/ui/button';
@@ -63,6 +63,8 @@ const ChatPage: React.FC = () => {
   const [showHistory, setShowHistory] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [prefilledData, setPrefilledData] = useState({ primaryComplaint: '', symptoms: '' });
+  const [lastTriageSummary, setLastTriageSummary] = useState<string | null>(null);
+  const [lastSpecialty, setLastSpecialty] = useState<string>('General Physician');
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -222,6 +224,8 @@ const ChatPage: React.FC = () => {
       setConsultationId(created?.id || null);
       setEscalated(false);
       setShowHistory(false);
+      setLastTriageSummary(null);
+      setLastSpecialty('General Physician');
       setMessages([WELCOME_MESSAGE]);
       void refreshSessions(patientId);
       toast({ title: 'New session started', description: 'Your previous chat is saved under History.' });
@@ -254,6 +258,23 @@ const ChatPage: React.FC = () => {
 
     try {
       const activeCid = await ensureConsultationId();
+      const transcript = messages
+        .filter((m) => m.id !== 'welcome')
+        .map((m) => ({ role: m.role, content: m.content }));
+
+      const vitalsForSummary = [
+        ...(formData.vitals?.temperature
+          ? [{ label: 'Temperature', value: formData.vitals.temperature, unit: '°C' }]
+          : []),
+        ...(formData.vitals?.bloodPressure
+          ? [{ label: 'Blood pressure', value: formData.vitals.bloodPressure, unit: 'mmHg' }]
+          : []),
+      ];
+
+      const aiHandoff = lastTriageSummary
+        ? { summary: lastTriageSummary, recommendedSpecialty: lastSpecialty }
+        : await summarizeAiTriageForDoctor(transcript, vitalsForSummary);
+
       if (activeCid) {
         const { error: updateError } = await supabase
           .from('consultations')
@@ -262,18 +283,33 @@ const ChatPage: React.FC = () => {
             symptoms: formData.symptoms || formData.primaryComplaint,
             self_reported_info: formData,
             ai_handoff_reason: 'direct_request',
-            chat_transcript: messages
-              .filter((m) => m.id !== 'welcome')
-              .map((m) => ({ role: m.role, content: m.content })),
+            ai_triage_result: {
+              summary: aiHandoff.summary,
+              recommendedSpecialty: aiHandoff.recommendedSpecialty,
+            },
+            chat_transcript: transcript,
             payment_method: formData.paymentMethod || 'monnify_transfer',
             payment_status: 'held',
           })
           .eq('id', activeCid);
         if (updateError) throw updateError;
+
+        // Invoke handoff edge function so an available verified doctor can be notified/matched
+        try {
+          await supabase.functions.invoke('ai-doctor-handoff', {
+            body: {
+              consultationId: activeCid,
+              symptoms: aiHandoff.summary,
+              recommendedSpecialty: aiHandoff.recommendedSpecialty,
+            },
+          });
+        } catch {
+          // Non-fatal: consultation is already queued in awaiting_doctor status
+        }
       }
 
       const confirmationText =
-        "I'm connecting you to a licensed doctor now. Your chat history and symptoms have been shared with them. Open the live consultation room whenever you are ready.";
+        "I'm connecting you to a licensed doctor now. Your AI summary and chat history have been attached for their review. Open the live consultation room whenever you are ready.";
       setMessages((prev) => [
         ...prev,
         { id: Date.now().toString(), role: 'model', content: confirmationText, timestamp: new Date() },
@@ -352,6 +388,13 @@ const ChatPage: React.FC = () => {
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, aiMessage]);
+
+      if (result.triageSummary && result.triageSummary.trim().length > 10) {
+        setLastTriageSummary(result.triageSummary.trim());
+      }
+      if (result.recommendedSpecialty) {
+        setLastSpecialty(result.recommendedSpecialty);
+      }
 
       if (cid && user?.id) {
         await ConsultationService.saveMessage(cid, user.id, 'patient', messageText);

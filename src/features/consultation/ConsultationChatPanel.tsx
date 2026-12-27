@@ -17,7 +17,11 @@ interface ConsultationChatPanelProps {
   patientName: string;
   messages: ConsultationMessage[];
   aiSummary?: string | null;
+  aiRecommendedSpecialty?: string | null;
+  aiSeverity?: string | null;
   aiTranscript?: AiTranscriptEntry[];
+  isSummarizingAi?: boolean;
+  onGenerateAiSummary?: () => void;
   input: string;
   isLoading: boolean;
   messagesEndRef: RefObject<HTMLDivElement>;
@@ -33,7 +37,11 @@ export function ConsultationChatPanel({
   patientName,
   messages,
   aiSummary,
+  aiRecommendedSpecialty,
+  aiSeverity,
   aiTranscript = [],
+  isSummarizingAi = false,
+  onGenerateAiSummary,
   input,
   isLoading,
   messagesEndRef,
@@ -88,33 +96,57 @@ export function ConsultationChatPanel({
 
       {/* Distinct AI triage handoff summary & transcript panel */}
       {hasHandoffContext && (
-        <div className="border-b border-[#B7CCD3] bg-[#F4F8F9] px-5 py-3 text-sm">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-0.5">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-[#0B5F73]">
-                <Bot size={14} strokeWidth={1.6} />
-                <span>Transferred from AI triage</span>
-              </p>
+        <div className="border-b border-[#B7CCD3] bg-[#F4F8F9] px-5 py-3.5 text-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[#0B5F73]">
+                  <Bot size={14} strokeWidth={1.6} />
+                  <span>AI triage summary</span>
+                </p>
+                {aiRecommendedSpecialty && (
+                  <span className="rounded-md border border-[#B7CCD3] bg-white px-2 py-0.5 text-[11px] font-medium text-[#263840]">
+                    {aiRecommendedSpecialty}
+                  </span>
+                )}
+                {aiSeverity && (
+                  <span className="rounded-md border border-[#B7CCD3] bg-white px-2 py-0.5 text-[11px] font-medium capitalize text-[#263840]">
+                    {aiSeverity}
+                  </span>
+                )}
+              </div>
               {aiSummary && (
-                <p className="line-clamp-2 text-xs leading-relaxed text-[#263840]">
+                <p className="text-xs leading-relaxed text-[#263840]">
                   {aiSummary}
                 </p>
               )}
             </div>
-            {aiTranscript.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowTranscript((v) => !v)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#B7CCD3] bg-white px-2.5 py-1 text-xs font-medium text-[#0C1A21] hover:border-[#0B5F73]"
-              >
-                {showTranscript ? "Hide AI chat" : `View AI chat (${aiTranscript.length})`}
-                {showTranscript ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              </button>
-            )}
+            <div className="flex shrink-0 items-center gap-2">
+              {isDoctorUser && aiTranscript.length > 0 && onGenerateAiSummary && (
+                <button
+                  type="button"
+                  onClick={onGenerateAiSummary}
+                  disabled={isSummarizingAi}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#B7CCD3] bg-white px-2.5 py-1 text-xs font-medium text-[#0B5F73] hover:border-[#0B5F73] disabled:opacity-60"
+                >
+                  {isSummarizingAi ? "Summarizing..." : "Summarize chat"}
+                </button>
+              )}
+              {aiTranscript.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowTranscript((v) => !v)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#B7CCD3] bg-white px-2.5 py-1 text-xs font-medium text-[#0C1A21] hover:border-[#0B5F73]"
+                >
+                  {showTranscript ? "Hide AI chat" : `View AI chat (${aiTranscript.length})`}
+                  {showTranscript ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+              )}
+            </div>
           </div>
 
           {showTranscript && aiTranscript.length > 0 && (
-            <div className="mt-3 max-h-40 space-y-2 overflow-y-auto rounded-lg border border-[#B7CCD3] bg-white p-3">
+            <div className="mt-3 max-h-44 space-y-2 overflow-y-auto rounded-lg border border-[#B7CCD3] bg-white p-3">
               {aiTranscript.map((entry, idx) => (
                 <div key={idx} className="text-xs leading-relaxed">
                   <span className="font-semibold text-[#0C1A21]">

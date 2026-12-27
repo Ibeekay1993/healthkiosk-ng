@@ -107,3 +107,93 @@ export const analyzeHealthImage = async (base64Image: string): Promise<string> =
       : 'Error processing image. Please try again.';
   }
 };
+
+export interface AiHandoffSummary {
+  summary: string;
+  recommendedSpecialty: string;
+}
+
+function buildFallbackHandoffSummary(
+  transcript: MessageInput[],
+  vitals: GeminiVitalInput[] = [],
+): AiHandoffSummary {
+  const userNotes = transcript
+    .filter((m) => m.role === 'user' || m.role === 'patient')
+    .map((m) => m.content.trim())
+    .filter((t) => t.length > 0 && !/^(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*$/i.test(t));
+
+  const aiNotes = transcript
+    .filter((m) => m.role === 'model' || m.role === 'assistant')
+    .map((m) => m.content.trim())
+    .filter((t) => t.length > 20 && !/connection to health service|having trouble connecting|i'm connecting you/i.test(t));
+
+  const parts: string[] = [];
+  if (userNotes.length > 0) {
+    parts.push(`Patient reported: ${userNotes.slice(0, 4).join('; ')}.`);
+  }
+  if (aiNotes.length > 0) {
+    parts.push(`Last AI intake note: ${aiNotes[aiNotes.length - 1].slice(0, 240)}`);
+  }
+  const vitalParts = vitals
+    .filter((v) => v.value !== undefined && String(v.value).trim() !== '')
+    .map((v) => `${v.label}: ${v.value}${v.unit ? ` ${v.unit}` : ''}`);
+  if (vitalParts.length > 0) {
+    parts.push(`Vitals: ${vitalParts.join(', ')}.`);
+  }
+
+  return {
+    summary: parts.join(' ').trim() || 'Patient requested a doctor consultation from AI triage.',
+    recommendedSpecialty: 'General Physician',
+  };
+}
+
+export const summarizeAiTriageForDoctor = async (
+  transcript: MessageInput[],
+  vitals: GeminiVitalInput[] = [],
+): Promise<AiHandoffSummary> => {
+  const cleanTranscript = transcript
+    .map((m) => ({
+      role: m.role === 'user' || m.role === 'patient' ? 'user' : 'assistant',
+      content: String(m.content || '').trim(),
+    }))
+    .filter((m) => m.content.length > 0)
+    .slice(-16);
+
+  const fallback = buildFallbackHandoffSummary(cleanTranscript, vitals);
+  if (cleanTranscript.length === 0) return fallback;
+
+  try {
+    const { data, error } = await supabase.functions.invoke('gemini', {
+      body: {
+        history: [
+          ...cleanTranscript,
+          {
+            role: 'user',
+            content:
+              'Clinician handoff task: Summarize the patient symptoms, duration, severity, and key intake findings above for the attending doctor in 2-3 concise clinical sentences inside "triageSummary". Do not greet the patient.',
+          },
+        ],
+        currentVitals: vitals,
+      },
+    });
+
+    if (error || data?.error) return fallback;
+
+    const summary =
+      typeof data?.triageSummary === 'string' && data.triageSummary.trim().length > 12
+        ? data.triageSummary.trim()
+        : typeof data?.text === 'string' && data.text.trim().length > 20
+          ? data.text.trim()
+          : fallback.summary;
+
+    return {
+      summary,
+      recommendedSpecialty:
+        typeof data?.recommendedSpecialty === 'string' && data.recommendedSpecialty.trim()
+          ? data.recommendedSpecialty.trim()
+          : fallback.recommendedSpecialty,
+    };
+  } catch {
+    return fallback;
+  }
+};

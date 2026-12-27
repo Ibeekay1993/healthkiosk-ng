@@ -1,5 +1,6 @@
 import React from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { DateOfBirthField } from "@/components/ui/DateOfBirthField";
 import { StreetAddressField, type GeocodeResult } from "@/components/location/StreetAddressField";
 import { DOCTOR_SPECIALTIES } from "@/constants";
 import type {
@@ -114,9 +115,13 @@ export function OnboardingRoleSteps({
             <CustomSelect options={currentLgas.map((l) => ({ value: l, label: l }))} value={formData.lga || ""} onChange={(val) => onSelectChange("lga", val)} error={!!errors.lga} />
           </FormField>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1.5fr_1fr]">
           <FormField label="Date of birth" error={errors.date_of_birth}>
-            <input type="date" name="date_of_birth" value={formData.date_of_birth || ""} onChange={onChange} className={fieldClass(!!errors.date_of_birth)} />
+            <DateOfBirthField
+              value={formData.date_of_birth || ""}
+              onChange={(val) => onSelectChange("date_of_birth", val)}
+              error={!!errors.date_of_birth}
+            />
           </FormField>
           <FormField label="Gender" error={errors.gender}>
             <CustomSelect

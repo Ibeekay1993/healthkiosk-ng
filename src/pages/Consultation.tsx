@@ -167,7 +167,11 @@ const Consultation = () => {
         patientName={session.patientName}
         messages={session.messages}
         aiSummary={session.aiSummary}
+        aiRecommendedSpecialty={session.aiRecommendedSpecialty}
+        aiSeverity={session.aiSeverity}
         aiTranscript={session.aiTranscript}
+        isSummarizingAi={session.isSummarizingAi}
+        onGenerateAiSummary={() => void session.handleGenerateAiSummary()}
         input={session.input}
         isLoading={session.isLoading}
         messagesEndRef={session.messagesEndRef}
