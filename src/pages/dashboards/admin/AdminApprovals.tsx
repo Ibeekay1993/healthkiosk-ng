@@ -87,7 +87,7 @@ const AdminApprovals: React.FC = () => {
     if (!selectedItem) return;
     setActionLoading(selectedItem.id);
     try {
-      await AdminService.rejectPartnerApplication(selectedItem);
+      await AdminService.rejectPartnerApplication(selectedItem, rejectionReason);
       toast({ title: 'Application rejected', description: `${selectedItem.full_name} marked as rejected.` });
       setShowRejectDialog(false);
       setRejectionReason('');

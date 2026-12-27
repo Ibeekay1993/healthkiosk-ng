@@ -202,8 +202,14 @@ const ProfilePage: React.FC = () => {
                 name="specialization"
                 type="select"
                 options={DOCTOR_SPECIALTIES}
+                disabled={Boolean(roleData.verified)}
               />
-              <InfoRow icon={FileText} label="MDCN license number" name="license_number" />
+              <InfoRow
+                icon={FileText}
+                label="MDCN license number"
+                name="license_number"
+                disabled={Boolean(roleData.verified)}
+              />
               <InfoRow icon={Calendar} label="Years of experience" name="years_of_experience" type="number" />
               <InfoRow icon={Shield} label="Review status" name="status" disabled={true} />
             </EditableProfileCard>
@@ -217,7 +223,7 @@ const ProfilePage: React.FC = () => {
               initialData={roleData}
               tableName="vendors"
             >
-              <InfoRow icon={Building2} label="Facility name" name="pharmacy_name" />
+              <InfoRow icon={Building2} label="Facility name" name="pharmacy_name" disabled={Boolean(roleData.verified)} />
               <InfoRow icon={MapPin} label="Location" name="location" />
               <InfoRow icon={Shield} label="Review status" name="status" disabled={true} />
             </EditableProfileCard>

@@ -35,7 +35,7 @@ export function useDoctorDashboardData(userId: string | undefined) {
       const doctorId = doctorData?.id || null;
       const verified = doctorData?.verified || false;
 
-      const dashboard = await DoctorService.getDashboardData(userId, doctorId);
+      const dashboard = await DoctorService.getDashboardData(userId, doctorId, verified);
 
       return {
         doctorId,

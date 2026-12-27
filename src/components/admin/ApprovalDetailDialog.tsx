@@ -82,37 +82,58 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[82vh] max-w-lg overflow-y-auto rounded-xl border border-border">
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto overflow-x-hidden rounded-xl border border-border p-5 sm:p-6">
         <DialogHeader>
           <DialogTitle className="text-lg font-medium">Application record</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words">
             {item.full_name} · {item.role}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 text-sm">
-          <div className="divide-y divide-border rounded-lg border border-border">
-            <div className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
-              <span className="text-muted-foreground">Email</span>
-              <span className="col-span-2 truncate font-medium text-foreground">{item.email}</span>
+        <div className="grid grid-cols-1 gap-5 text-sm md:grid-cols-[0.95fr_1.15fr]">
+          <div className="min-w-0 space-y-4">
+            <div className="divide-y divide-border rounded-lg border border-border bg-white">
+              <div className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
+                <span className="text-muted-foreground">Email</span>
+                <span className="col-span-2 min-w-0 break-all font-medium text-foreground">{item.email}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
+                <span className="text-muted-foreground">Role</span>
+                <span className="col-span-2 font-medium text-foreground">{item.role}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
+                <span className="text-muted-foreground">Status</span>
+                <span className="col-span-2 font-medium capitalize text-foreground">{item.status}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
+                <span className="text-muted-foreground">Submitted</span>
+                <span className="col-span-2 font-mono text-xs text-foreground">
+                  {new Date(item.created_at).toLocaleDateString()}
+                </span>
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
-              <span className="text-muted-foreground">Role</span>
-              <span className="col-span-2 font-medium text-foreground">{item.role}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
-              <span className="text-muted-foreground">Status</span>
-              <span className="col-span-2 font-medium capitalize text-foreground">{item.status}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
-              <span className="text-muted-foreground">Submitted</span>
-              <span className="col-span-2 font-mono text-xs text-foreground">
-                {new Date(item.created_at).toLocaleDateString()}
-              </span>
-            </div>
+
+            {item.partner_data ? (
+              <div className="divide-y divide-border rounded-lg border border-border bg-white">
+                {Object.entries(item.partner_data)
+                  .filter(([k]) => !HIDDEN_PARTNER_KEYS.has(k))
+                  .map(([key, val]) => (
+                    <div key={key} className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
+                      <span className="capitalize text-muted-foreground">{key.replace(/_/g, ' ')}</span>
+                      <span className="col-span-2 min-w-0 break-words font-medium text-foreground">
+                        {typeof val === 'boolean' ? (val ? 'Yes' : 'No') : String(val ?? 'N/A')}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3 text-xs text-[#263840]">
+                No partner-specific metadata found for this account yet.
+              </div>
+            )}
           </div>
 
-          <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-4">
+          <div className="min-w-0 space-y-2.5 rounded-lg border border-border bg-muted/20 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">Verification documents</span>
               <StatusBadge
@@ -156,7 +177,7 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
                           <img
                             src={previewDoc.url}
                             alt={doc.label}
-                            className="max-h-72 w-full rounded-md border border-border bg-[#F4F8F9] object-contain"
+                            className="max-h-96 w-full rounded-md border border-border bg-[#F4F8F9] object-contain"
                           />
                         ) : null}
                         <a
@@ -176,7 +197,7 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
             </div>
             {item.role === 'Doctor' && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#B7CCD3] bg-white px-3 py-2 text-xs text-[#263840]">
-                <span>
+                <span className="break-words">
                   Cross-check folio number{' '}
                   <strong className="font-mono text-[#0C1A21]">
                     {String(item.partner_data?.license_number || 'not entered')}
@@ -187,7 +208,7 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
                   href="https://portal.mdcn.gov.ng"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-[#0B5F73] hover:underline"
+                  className="inline-flex shrink-0 items-center gap-1 font-medium text-[#0B5F73] hover:underline"
                 >
                   portal.mdcn.gov.ng
                   <ExternalLink size={12} strokeWidth={1.6} />
@@ -198,25 +219,6 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
               <p className="text-xs text-red-700">{docError}</p>
             )}
           </div>
-
-          {item.partner_data ? (
-            <div className="divide-y divide-border rounded-lg border border-border">
-              {Object.entries(item.partner_data)
-                .filter(([k]) => !HIDDEN_PARTNER_KEYS.has(k))
-                .map(([key, val]) => (
-                  <div key={key} className="grid grid-cols-3 gap-2 px-3.5 py-2.5">
-                    <span className="capitalize text-muted-foreground">{key.replace(/_/g, ' ')}</span>
-                    <span className="col-span-2 font-medium text-foreground">
-                      {typeof val === 'boolean' ? (val ? 'Yes' : 'No') : String(val ?? 'N/A')}
-                    </span>
-                  </div>
-                ))}
-            </div>
-          ) : (
-            <div className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3 text-xs text-[#263840]">
-              No partner-specific metadata found for this account yet.
-            </div>
-          )}
         </div>
 
         <DialogFooter className="gap-2 pt-2">

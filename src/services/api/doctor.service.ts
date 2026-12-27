@@ -11,7 +11,21 @@ export const DoctorService = {
     return data;
   },
 
-  async getDashboardData(userId: string, doctorId: string | null) {
+  async getDashboardData(userId: string, doctorId: string | null, verified = false) {
+    if (!verified) {
+      const walletRes = await supabase
+        .from('wallets')
+        .select('balance')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      return {
+        activeConsultations: [],
+        pendingConsultations: [],
+        balance: Number(walletRes.data?.balance || 0),
+      };
+    }
+
     const [activeRes, pendingRes, walletRes] = await Promise.all([
       doctorId
         ? supabase

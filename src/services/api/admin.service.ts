@@ -159,9 +159,17 @@ export const AdminService = {
         .update({ verified: true })
         .eq(mapping.idCol, item.id);
     }
+
+    await supabase.from('notifications').insert({
+      user_id: item.id,
+      type: 'verification',
+      title: 'Account approved',
+      message: `Your ${item.role} credentials have been verified. Full workspace access is now active.`,
+      read: false,
+    });
   },
 
-  async rejectPartnerApplication(item: PartnerApplication): Promise<void> {
+  async rejectPartnerApplication(item: PartnerApplication, reason?: string): Promise<void> {
     const { error: profileErr } = await supabase
       .from('profiles')
       .update({ status: 'rejected' })
@@ -177,6 +185,15 @@ export const AdminService = {
         .update({ verified: false })
         .eq(mapping.idCol, item.id);
     }
+
+    const detail = reason?.trim() ? ` Reason: ${reason.trim()}` : ' Please contact support for assistance.';
+    await supabase.from('notifications').insert({
+      user_id: item.id,
+      type: 'verification',
+      title: 'Application not approved',
+      message: `Your ${item.role} verification request was not approved.${detail}`,
+      read: false,
+    });
   },
 
   async fetchDirectoryUsers(excludeUserId?: string): Promise<ManagedUserProfile[]> {

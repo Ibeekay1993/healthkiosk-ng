@@ -219,6 +219,14 @@ export const OnboardingService = {
         { user_id: userId, balance: 0 },
         { onConflict: 'user_id', ignoreDuplicates: true },
       );
+
+      await supabase.from('notifications').insert({
+        user_id: userId,
+        type: 'verification',
+        title: 'Verification pending approval',
+        message: `Your ${userRole} credentials have been submitted and are awaiting administrator review. Access unlocks once approved.`,
+        read: false,
+      });
     }
   },
 

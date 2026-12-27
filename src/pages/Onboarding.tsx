@@ -39,17 +39,6 @@ const Onboarding: React.FC = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  useEffect(() => {
-    if (userRole === "Admin" && user) {
-      const fixAdminOnboarding = async () => {
-        await OnboardingService.markAdminOnboarded(user.id);
-        await refreshProfile();
-        navigate("/dashboards/admin", { replace: true });
-      };
-      void fixAdminOnboarding();
-    }
-  }, [userRole, user, navigate, refreshProfile]);
-
   const [step, setStep] = useState(1);
   const [isSaving, setIsSaving] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
@@ -59,6 +48,22 @@ const Onboarding: React.FC = () => {
     Record<string, OnboardingUploadedDoc>
   >({});
   const [uploadingFields, setUploadingFields] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (userRole === "Admin" && user) {
+      const fixAdminOnboarding = async () => {
+        await OnboardingService.markAdminOnboarded(user.id);
+        await refreshProfile();
+        navigate("/dashboards/admin", { replace: true });
+      };
+      void fixAdminOnboarding();
+      return;
+    }
+
+    if (!loading && profile?.onboarding_completed && !isComplete) {
+      navigate(getDashboardPathForRole(userRole), { replace: true });
+    }
+  }, [userRole, user, loading, profile?.onboarding_completed, isComplete, navigate, refreshProfile]);
 
   useEffect(() => {
     const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
@@ -262,7 +267,7 @@ const Onboarding: React.FC = () => {
     }
   };
 
-  if (loading || !userRole || userRole === "Admin") {
+  if (loading || !userRole || userRole === "Admin" || (profile?.onboarding_completed && !isComplete)) {
     return <PageLoader />;
   }
 

@@ -82,7 +82,7 @@ const DoctorDashboard: React.FC = () => {
   const balance = dashboardData?.balance || 0;
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !verified) return;
 
     const channel = supabase
       .channel('doctor-consultations')
@@ -98,7 +98,7 @@ const DoctorDashboard: React.FC = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, queryClient]);
+  }, [user, verified, queryClient]);
 
   const showNotification = (msg: string) => {
     setNotifications((prev) => [...prev, msg]);
@@ -215,7 +215,7 @@ const DoctorDashboard: React.FC = () => {
               <Calendar size={15} strokeWidth={1.6} className="mr-1.5" />
               Schedule
             </Button>
-            <Button size="sm" onClick={() => navigate('/consultation')}>
+            <Button size="sm" onClick={() => navigate('/consultation')} disabled={!verified}>
               <Video size={15} strokeWidth={1.6} className="mr-1.5" />
               Open room
             </Button>
@@ -273,7 +273,15 @@ const DoctorDashboard: React.FC = () => {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              {filteredQueue.length === 0 ? (
+              {!verified ? (
+                <div className="p-5">
+                  <EmptyState
+                    icon={Stethoscope}
+                    title="Verification required"
+                    description="Patient cases and AI summaries remain hidden until an administrator approves your credentials."
+                  />
+                </div>
+              ) : filteredQueue.length === 0 ? (
                 <div className="p-5">
                   <EmptyState
                     icon={Users}
