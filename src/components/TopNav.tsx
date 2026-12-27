@@ -64,6 +64,20 @@ const TopNav: React.FC = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+    setIsProfileDropdownOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isMobileMenuOpen]);
+
   const handleNavigate = (path: string) => {
     navigate(path);
     setIsMobileMenuOpen(false);
@@ -77,8 +91,9 @@ const TopNav: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#B7CCD3] bg-white">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <>
+      <header className="sticky top-0 z-40 w-full border-b border-[#B7CCD3] bg-white pt-safe">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <div className="flex items-center gap-8">
           <Link
             to={user ? "/dashboard" : "/"}
@@ -204,53 +219,92 @@ const TopNav: React.FC = () => {
           )}
         </div>
       </div>
+      </header>
 
+      {/* Mobile slide-over side drawer */}
       {isMobileMenuOpen && (
-        <div className="border-t border-border bg-white px-4 py-3 md:hidden">
-          <div className="flex flex-col gap-1">
-            {PUBLIC_NAV_LINKS.map((item) => (
-              <button
-                key={item.path}
-                type="button"
-                onClick={() => handleNavigate(item.path)}
-                className="flex h-10 items-center gap-2.5 rounded-lg px-2 text-sm text-foreground hover:bg-muted"
-              >
-                <item.icon size={16} strokeWidth={1.5} className="text-muted-foreground" />
-                <span>{item.label}</span>
-              </button>
-            ))}
+        <div
+          className="fixed inset-0 z-50 bg-[#0C1A21]/40 backdrop-blur-[2px] md:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        aria-label="Mobile navigation"
+        className={`fixed inset-y-0 right-0 z-50 flex h-[100dvh] w-[min(288px,84vw)] flex-col border-l border-[#B7CCD3] bg-white shadow-2xl pt-safe pb-safe transition-transform duration-200 ease-out md:hidden ${
+          isMobileMenuOpen ? "translate-x-0" : "translate-x-full pointer-events-none"
+        }`}
+      >
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#B7CCD3] px-4">
+          <span className="flex items-center gap-2 text-[#0C1A21]">
+            <HealthKioskMark className="h-6 w-6 shrink-0" />
+            <span className="text-[15px] font-medium tracking-tight">HealthKiosk NG</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#B7CCD3] text-[#465A63] hover:bg-[#DDECEF]/60"
+          >
+            <X size={17} strokeWidth={1.6} />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4">
+          <p className="px-2.5 pb-2 text-xs font-medium text-[#465A63]">Explore</p>
+          <div className="space-y-1">
+            {PUBLIC_NAV_LINKS.map((item) => {
+              const active = location.pathname === item.path;
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => handleNavigate(item.path)}
+                  className={`flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition-clinical ${
+                    active
+                      ? "bg-[#0B5F73] font-medium text-white"
+                      : "text-[#263840] hover:bg-[#DDECEF]/65 hover:text-[#0C1A21]"
+                  }`}
+                >
+                  <item.icon size={17} strokeWidth={1.6} className={active ? "text-white" : "text-[#465A63]"} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
             <button
               type="button"
               onClick={() => void handleInstallApp()}
-              className="flex h-10 items-center gap-2.5 rounded-lg px-2 text-sm text-foreground hover:bg-muted"
+              className="flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-[#263840] hover:bg-[#DDECEF]/65 hover:text-[#0C1A21] transition-clinical"
             >
-              <Download size={16} strokeWidth={1.5} className="text-muted-foreground" />
+              <Download size={17} strokeWidth={1.6} className="text-[#465A63]" />
               <span>Install mobile app</span>
             </button>
-            <div className="my-2 border-t border-border" />
-            {user ? (
-              <>
-                <Button size="sm" onClick={() => handleNavigate("/dashboard")} className="w-full justify-center">
-                  Open workspace
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => void handleSignOut()} className="w-full justify-center">
-                  Sign out
-                </Button>
-              </>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <Button size="sm" variant="outline" onClick={() => handleNavigate("/login")}>
-                  Sign in
-                </Button>
-                <Button size="sm" onClick={() => handleNavigate("/register")}>
-                  Get started
-                </Button>
-              </div>
-            )}
           </div>
+        </nav>
+
+        <div className="shrink-0 border-t border-[#B7CCD3] bg-[#F4F8F9] p-4">
+          {user ? (
+            <div className="space-y-2">
+              <Button size="default" onClick={() => handleNavigate("/dashboard")} className="h-10 w-full justify-center bg-[#0B5F73] text-white hover:bg-[#094e5e]">
+                Open workspace
+              </Button>
+              <Button size="default" variant="outline" onClick={() => void handleSignOut()} className="h-10 w-full justify-center border-[#B7CCD3] bg-white">
+                Sign out
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button size="default" variant="outline" onClick={() => handleNavigate("/login")} className="h-10 border-[#B7CCD3] bg-white">
+                Sign in
+              </Button>
+              <Button size="default" onClick={() => handleNavigate("/register")} className="h-10 bg-[#0B5F73] text-white hover:bg-[#094e5e]">
+                Get started
+              </Button>
+            </div>
+          )}
         </div>
-      )}
-    </header>
+      </aside>
+    </>
   );
 };
 

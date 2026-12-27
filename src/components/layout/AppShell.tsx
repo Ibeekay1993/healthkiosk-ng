@@ -37,7 +37,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     .join('') || 'U';
 
   const sidebarContent = (
-    <div className="flex h-full min-h-0 flex-col bg-white">
+    <div className="flex h-full min-h-0 flex-col bg-white pt-safe pb-safe lg:pt-0 lg:pb-0">
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#B7CCD3] px-4">
         <button
           type="button"
@@ -155,14 +155,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     <div className="min-h-screen w-full bg-[#F4F8F9] text-[#263840]">
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#0C1A21]/35 lg:hidden"
+          className="fixed inset-0 z-40 bg-[#0C1A21]/40 backdrop-blur-[2px] lg:hidden"
           onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
         />
       )}
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 h-[100dvh] w-64 border-r border-[#B7CCD3] bg-white transition-transform duration-200 lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 h-[100dvh] w-[min(272px,82vw)] border-r border-[#B7CCD3] bg-white shadow-2xl transition-transform duration-200 ease-out lg:w-64 lg:shadow-none lg:translate-x-0',
           drawerOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -170,7 +171,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#B7CCD3] bg-white px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 border-b border-[#B7CCD3] bg-white pt-safe">
+          <div className="flex h-14 items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -193,6 +195,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
           <div className="flex items-center gap-2">
             <NotificationBell userId={user?.id} />
+          </div>
           </div>
         </header>
 

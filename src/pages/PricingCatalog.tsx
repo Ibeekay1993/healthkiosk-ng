@@ -118,7 +118,7 @@ const PricingCatalog: React.FC = () => {
         <EmptyState
           icon={ShieldCheck}
           title="Price list not yet published"
-          description="Run the NHIA tariff migration and seed SQL in Supabase to publish the full medicine and procedure price schedule."
+          description="Standard medicine and procedure reference prices are being updated. Please check back shortly."
           actionLabel="View care plans"
           onAction={() => navigate("/subscription")}
         />

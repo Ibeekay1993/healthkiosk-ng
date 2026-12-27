@@ -77,7 +77,7 @@ const AdminSettings: React.FC = () => {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-[#465A63]">Infrastructure</span>
-              <span className="font-medium text-[#0C1A21]">Supabase Postgres &amp; Cloudflare Workers</span>
+              <span className="font-medium text-[#0C1A21]">Managed database &amp; edge network</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-[#465A63]">Service status</span>

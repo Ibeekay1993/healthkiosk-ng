@@ -71,7 +71,7 @@ const Subscription: React.FC = () => {
     } catch (err) {
       toast({
         title: "Unable to start plan",
-        description: err instanceof Error ? err.message : "Run the billing migration in Supabase first.",
+        description: err instanceof Error ? err.message : "Unable to update your plan right now. Please try again shortly.",
         variant: "destructive",
       });
     } finally {
@@ -179,7 +179,7 @@ const Subscription: React.FC = () => {
           <Card className="rounded-xl border border-[#B7CCD3] bg-white p-5 text-sm text-[#263840] shadow-none">
             <p className="font-medium text-[#0C1A21]">
               {plansUnavailable
-                ? "Subscription plans will appear once the billing migration is run in Supabase."
+                ? "Subscription plans are currently being updated. Please check back shortly."
                 : `No active ${cycle} plans published yet.`}
             </p>
             <p className="mt-1 text-[#465A63]">

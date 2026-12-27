@@ -1,52 +1,31 @@
 import React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { ArrowRight, Clock, Download, Lock, ShieldCheck, Smartphone } from "lucide-react";
+import {
+  ArrowRight,
+  Clock,
+  Download,
+  Lock,
+  ShieldCheck,
+  Smartphone,
+  User,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import { getDashboardPathForRole } from "@/lib/roles";
 import { ROLE_ENTRY_CARDS } from "@/config/navigation";
 import { HealthKioskMark } from "@/components/TopNav";
 
-const CARE_FLOW_STEPS = [
-  {
-    code: "01",
-    title: "Structured intake",
-    description: "Record vital signs and describe symptoms before joining the doctor queue.",
-  },
-  {
-    code: "02",
-    title: "Doctor consultation",
-    description: "Talk with a verified Nigerian doctor by encrypted chat or video with shared clinic notes.",
-  },
-  {
-    code: "03",
-    title: "Prescriptions and labs",
-    description: "Route approved orders directly to verified neighbourhood pharmacies, labs, and dispatch riders.",
-  },
+const WORKFLOW_STEPS = [
+  { code: "01", title: "Intake", text: "Vitals and symptoms" },
+  { code: "02", title: "Consult", text: "Chat or video doctor" },
+  { code: "03", title: "Fulfil", text: "Pharmacy, lab or rider" },
 ];
 
-const SECURITY_PILLARS = [
-  {
-    title: "Credentialed clinicians",
-    description: "Doctors, pharmacies, diagnostic labs, kiosks, and riders complete licence and document checks before approval.",
-    icon: ShieldCheck,
-  },
-  {
-    title: "NDPA privacy and RLS",
-    description: "Row-level database isolation, encrypted sessions, and automated idle timeouts safeguard records.",
-    icon: Lock,
-  },
-  {
-    title: "Continuous care ledger",
-    description: "Consult notes, prescriptions, lab orders, and kiosk vitals remain linked under one patient record.",
-    icon: Clock,
-  },
-  {
-    title: "Web, Android, and iOS",
-    description: "Run all six operational roles from Chrome, Safari Home Screen, or the Android app.",
-    icon: Smartphone,
-  },
+const TRUST_ITEMS = [
+  { title: "Licence checked", icon: ShieldCheck },
+  { title: "NDPA encrypted", icon: Lock },
+  { title: "One record", icon: Clock },
+  { title: "Web & mobile", icon: Smartphone },
 ];
 
 const Home: React.FC = () => {
@@ -63,27 +42,24 @@ const Home: React.FC = () => {
 
   return (
     <div className="bg-[#F4F8F9] text-[#263840]">
-      {/* Dark teal hero band for clear visual weight and contrast */}
+      {/* Compact SaaS hero — no stock/AI photo, high contrast */}
       <section className="border-b border-[#083C47] bg-[#0B4F5E] text-white">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-8 sm:px-6 md:py-11 lg:grid-cols-12 lg:gap-10 lg:px-8">
-          <div className="space-y-5 lg:col-span-6">
-            <div className="space-y-3">
-              <h1 className="text-[32px] font-medium leading-[1.08] tracking-[-0.02em] text-white sm:text-[40px] lg:text-[44px]">
-                See a Nigerian doctor, near you or online
-              </h1>
-              <p className="max-w-xl text-base leading-relaxed text-[#E4F2F5]">
-                Check your vitals at a kiosk, talk to a verified doctor, and get your prescriptions and lab tests arranged.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+          <div className="max-w-2xl space-y-4">
+            <h1 className="text-[28px] font-medium leading-[1.12] tracking-[-0.02em] text-white sm:text-[40px]">
+              See a Nigerian doctor, near you or online
+            </h1>
+            <p className="text-sm text-[#E4F2F5] sm:text-base">
+              Vitals, consultations, prescriptions, and lab tests in one place.
+            </p>
+            <div className="flex items-center gap-2.5 pt-1">
               <Button
                 size="default"
                 onClick={() => navigate("/register", { state: { role: "Patient" } })}
                 className="h-10 rounded-lg bg-white px-5 text-sm font-medium text-[#0B4F5E] hover:bg-[#DDECEF]"
               >
                 Get started
-                <ArrowRight className="ml-2 h-4 w-4" strokeWidth={1.6} />
+                <ArrowRight className="ml-1.5 h-4 w-4" strokeWidth={1.6} />
               </Button>
               <Button
                 size="default"
@@ -94,65 +70,41 @@ const Home: React.FC = () => {
                 Sign in
               </Button>
             </div>
-
-            <div>
-              <Link
-                to="/download"
-                className="inline-flex items-center gap-2 text-sm font-medium text-[#E4F2F5] hover:text-white hover:underline transition-clinical"
-              >
-                <Download size={15} strokeWidth={1.6} className="text-current" />
-                <span>Get the Android or iPhone app</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6">
-            <img
-              src="/images/hero-consultation.jpg"
-              alt="Doctor consulting with a patient beside a blood pressure monitor"
-              className="aspect-[4/3] w-full rounded-2xl object-cover shadow-[0_14px_36px_rgba(6,28,34,0.28)]"
-            />
+            <Link
+              to="/download"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E4F2F5] hover:text-white hover:underline sm:text-sm"
+            >
+              <Download size={14} strokeWidth={1.6} />
+              <span>Get the Android or iPhone app</span>
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Role Directory */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-medium tracking-tight text-[#0C1A21]">
-              One system across every care role
-            </h2>
-            <p className="mt-1 text-sm text-[#263840]">
-              Select your workspace role during sign-up to load the tools matched to your credentials.
-            </p>
-          </div>
-          <Link
-            to="/register"
-            className="text-sm font-medium text-[#0B5F73] hover:underline"
-          >
-            Open partner onboarding
+      {/* Role grid — 2 columns x 3 rows on mobile, 3 columns x 2 rows on desktop */}
+      <section className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
+        <div className="mb-3.5 flex items-baseline justify-between gap-2">
+          <h2 className="text-lg font-medium tracking-tight text-[#0C1A21] sm:text-xl">
+            Choose your workspace
+          </h2>
+          <Link to="/pricing" className="text-xs font-medium text-[#0B5F73] hover:underline sm:text-sm">
+            View prices
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
           <button
             type="button"
             onClick={() => navigate("/register", { state: { role: "Patient" } })}
-            className="flex flex-col justify-between rounded-xl border border-[#B7CCD3] bg-white p-5 text-left shadow-[0_2px_8px_rgba(12,26,33,0.05)] hover:border-[#0B5F73] transition-clinical"
+            className="flex flex-col gap-2 rounded-xl border border-[#B7CCD3] bg-white p-3.5 text-left transition-clinical hover:border-[#0B5F73] sm:p-4"
           >
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-base font-medium text-[#0C1A21]">Patient</span>
-              </div>
-              <p className="text-sm leading-relaxed text-[#263840]">
-                Log vitals, run symptom triage, consult doctors live, and track prescriptions or lab results.
-              </p>
-            </div>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#0B5F73]">
-              Register as patient
-              <ArrowRight size={14} strokeWidth={1.6} />
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#DDECEF] text-[#0B5F73]">
+              <User size={16} strokeWidth={1.7} />
             </span>
+            <div>
+              <span className="block text-sm font-medium text-[#0C1A21]">Patient</span>
+              <span className="mt-0.5 block text-xs text-[#465A63]">Consult &amp; records</span>
+            </div>
           </button>
 
           {ROLE_ENTRY_CARDS.map((item) => (
@@ -160,86 +112,64 @@ const Home: React.FC = () => {
               key={item.role}
               type="button"
               onClick={() => navigate("/register", { state: { role: item.role } })}
-              className="flex flex-col justify-between rounded-xl border border-[#B7CCD3] bg-white p-5 text-left shadow-[0_2px_8px_rgba(12,26,33,0.05)] hover:border-[#0B5F73] transition-clinical"
+              className="flex flex-col gap-2 rounded-xl border border-[#B7CCD3] bg-white p-3.5 text-left transition-clinical hover:border-[#0B5F73] sm:p-4"
             >
-              <div className="space-y-2">
-                <div className="flex items-center gap-2.5">
-                  <item.icon size={17} strokeWidth={1.6} className="text-[#465A63]" />
-                  <span className="text-base font-medium text-[#0C1A21]">{item.label}</span>
-                </div>
-                <p className="text-sm leading-relaxed text-[#263840]">{item.summary}</p>
-              </div>
-              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#0B5F73]">
-                Join workspace
-                <ArrowRight size={14} strokeWidth={1.6} />
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F4F8F9] text-[#0B5F73]">
+                <item.icon size={16} strokeWidth={1.7} />
               </span>
+              <div>
+                <span className="block text-sm font-medium text-[#0C1A21]">{item.label}</span>
+                <span className="mt-0.5 block text-xs text-[#465A63]">Join partner desk</span>
+              </div>
             </button>
           ))}
         </div>
       </section>
 
-      {/* Care Workflow */}
-      <section className="border-y border-[#B7CCD3] bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-6 max-w-xl">
-            <h2 className="text-2xl font-medium tracking-tight text-[#0C1A21]">
-              How consultations and fulfillment move
-            </h2>
-            <p className="mt-1 text-sm text-[#263840]">
-              Each stage hands structured context forward so clinicians and partners never re-enter patient details.
-            </p>
+      {/* Compact 3-step strip + 2x2 trust pills */}
+      <section className="border-t border-[#B7CCD3] bg-white">
+        <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            {WORKFLOW_STEPS.map((step) => (
+              <div
+                key={step.code}
+                className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3 text-left sm:p-4"
+              >
+                <span className="font-mono text-xs font-medium text-[#0B5F73]">{step.code}</span>
+                <h3 className="mt-0.5 text-sm font-medium text-[#0C1A21]">{step.title}</h3>
+                <p className="mt-0.5 text-xs text-[#465A63]">{step.text}</p>
+              </div>
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {CARE_FLOW_STEPS.map((step) => (
-              <div key={step.code} className="space-y-2 rounded-xl border border-[#B7CCD3] bg-[#F4F8F9] p-5">
-                <span className="text-sm font-semibold text-[#0B5F73]">{step.code}</span>
-                <h3 className="text-base font-medium text-[#0C1A21]">{step.title}</h3>
-                <p className="text-sm leading-relaxed text-[#263840]">{step.description}</p>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            {TRUST_ITEMS.map((item) => (
+              <div
+                key={item.title}
+                className="flex items-center gap-2 rounded-lg border border-[#B7CCD3] bg-white px-3 py-2.5 text-xs font-medium text-[#263840] sm:text-sm"
+              >
+                <item.icon size={15} strokeWidth={1.6} className="shrink-0 text-[#0B5F73]" />
+                <span className="truncate">{item.title}</span>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Security & Engineering Standards */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-6 max-w-xl">
-          <h2 className="text-2xl font-medium tracking-tight text-[#0C1A21]">
-            Built for clinical reliability
-          </h2>
-          <p className="mt-1 text-sm text-[#263840]">
-            Security controls, licence checks, and low-bandwidth performance across mobile and desktop.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {SECURITY_PILLARS.map((item) => (
-            <Card key={item.title} className="space-y-2.5 p-5">
-              <item.icon size={18} strokeWidth={1.6} className="text-[#0B5F73]" />
-              <h3 className="text-base font-medium text-[#0C1A21]">{item.title}</h3>
-              <p className="text-sm leading-relaxed text-[#263840]">{item.description}</p>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-[#B7CCD3] bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-8 text-sm text-[#465A63] sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5 text-[#0C1A21]">
+      {/* Compact Footer */}
+      <footer className="border-t border-[#B7CCD3] bg-[#F4F8F9]">
+        <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-3 px-4 py-6 text-xs text-[#465A63] sm:flex-row sm:items-center sm:px-6 sm:text-sm lg:px-8">
+          <div className="flex items-center gap-2 text-[#0C1A21]">
             <HealthKioskMark className="h-5 w-5" />
             <span className="font-medium">HealthKiosk NG</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5">
-            <Link to="/find-kiosk" className="hover:text-[#0B5F73] transition-clinical">Care stations</Link>
-            <Link to="/download" className="hover:text-[#0B5F73] transition-clinical">Mobile app</Link>
-            <Link to="/privacy" className="hover:text-[#0B5F73] transition-clinical">Privacy policy</Link>
-            <Link to="/terms" className="hover:text-[#0B5F73] transition-clinical">Terms</Link>
-            <a href="tel:08081438128" className="hover:text-[#0B5F73] transition-clinical">
-              Helpline 0808 143 8128
-            </a>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/find-kiosk" className="hover:text-[#0B5F73]">Care stations</Link>
+            <Link to="/pricing" className="hover:text-[#0B5F73]">Price list</Link>
+            <Link to="/download" className="hover:text-[#0B5F73]">Mobile app</Link>
+            <Link to="/privacy" className="hover:text-[#0B5F73]">Privacy</Link>
+            <Link to="/terms" className="hover:text-[#0B5F73]">Terms</Link>
             <span>&copy; {new Date().getFullYear()} HealthKiosk NG</span>
           </div>
         </div>
