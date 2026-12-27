@@ -16,10 +16,12 @@ import {
   AUTH_SYNC_STORAGE_KEY,
   evaluateSessionTiming,
   extractJwtSessionId,
+  isDefinitiveAuthRevocation,
   LAST_ACTIVITY_STORAGE_KEY,
   SESSION_START_STORAGE_KEY,
   SESSION_SUBJECT_STORAGE_KEY,
   withAuthTimeout,
+  type AuthErrorLike,
 } from "@/lib/sessionPolicy";
 import { performSecureSignOut } from "@/lib/authSession";
 import { clearPrivateQueryCacheIfIdentityChanged } from "@/lib/authQueryCache";
@@ -46,6 +48,8 @@ interface AuthContextType {
   userRole: string | null;
   loading: boolean;
   isSyncing: boolean;
+  profileError: string | null;
+  connectionDegraded: boolean;
   globalNotification: GlobalNotification | null;
   login: (email: string, password: string) => Promise<void>;
   register: (
@@ -110,6 +114,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [connectionDegraded, setConnectionDegraded] = useState(false);
   const [globalNotification, setGlobalNotification] =
     useState<GlobalNotification | null>(null);
   const [timeoutWarningSeconds, setTimeoutWarningSeconds] = useState<
@@ -125,6 +131,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const sessionStartedRef = useRef<number>(Date.now());
   const lastThrottleWriteRef = useRef<number>(0);
   const isRegisteringRef = useRef<boolean>(false);
+  const lastProfileRef = useRef<Profile | null>(null);
+  const inFlightProfileRef = useRef<{
+    userId: string;
+    promise: Promise<{ profile: Profile | null; error: AuthErrorLike | null }>;
+  } | null>(null);
 
   const userRole = profile ? normalizeRole(profile.role) : null;
 
@@ -135,36 +146,107 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setSession(null);
     setUser(null);
     setProfile(null);
+    setProfileError(null);
+    setConnectionDegraded(false);
+    lastProfileRef.current = null;
+    inFlightProfileRef.current = null;
     if (notice) setGlobalNotification(notice);
   }, []);
 
-  const fetchAndSetProfile = useCallback(async (currentUser: User): Promise<{ profile: Profile | null; error: boolean }> => {
-    setIsSyncing(true);
-    try {
-      const { data, error } = await withAuthTimeout(
-        supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", currentUser.id)
-          .maybeSingle(),
-      );
-
-      if (error) {
-        console.error("Error fetching authoritative profile:", error.message);
-        setProfile(null);
-        return { profile: null, error: true };
+  const fetchAndSetProfile = useCallback(
+    async (
+      currentUser: User,
+      options?: { preserveExistingOnError?: boolean },
+    ): Promise<{ profile: Profile | null; error: AuthErrorLike | null }> => {
+      if (inFlightProfileRef.current?.userId === currentUser.id) {
+        return inFlightProfileRef.current.promise;
       }
 
-      setProfile(data ?? null);
-      return { profile: data ?? null, error: false };
-    } catch (err) {
-      console.error("Profile fetch timed out or Supabase unreachable:", err);
-      setProfile(null);
-      return { profile: null, error: true };
-    } finally {
-      setIsSyncing(false);
-    }
-  }, []);
+      const task = (async (): Promise<{
+        profile: Profile | null;
+        error: AuthErrorLike | null;
+      }> => {
+        setIsSyncing(true);
+        const runQuery = async () =>
+          withAuthTimeout(
+            supabase
+              .from("profiles")
+              .select("*")
+              .eq("id", currentUser.id)
+              .maybeSingle(),
+          );
+
+        const retryDelaysMs = [600, 1400];
+        let lastError: AuthErrorLike | null = null;
+
+        try {
+          for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
+            try {
+              const result = await runQuery();
+              if (!result.error) {
+                const loaded = result.data ?? null;
+                lastProfileRef.current = loaded;
+                setProfile(loaded);
+                setProfileError(null);
+                setConnectionDegraded(false);
+                return { profile: loaded, error: null };
+              }
+
+              const errObj = result.error as AuthErrorLike;
+              lastError = errObj;
+              if (isDefinitiveAuthRevocation(errObj)) {
+                break;
+              }
+            } catch (err) {
+              lastError = {
+                message:
+                  err instanceof Error
+                    ? err.message
+                    : "Profile request timed out",
+              };
+            }
+
+            if (attempt < retryDelaysMs.length) {
+              const jitter = Math.floor(Math.random() * 200);
+              await new Promise((resolve) =>
+                window.setTimeout(resolve, retryDelaysMs[attempt] + jitter),
+              );
+            }
+          }
+
+          console.warn(
+            "Profile fetch did not complete:",
+            lastError?.message || "Unknown error",
+          );
+          if (
+            options?.preserveExistingOnError &&
+            lastProfileRef.current?.id === currentUser.id &&
+            !isDefinitiveAuthRevocation(lastError)
+          ) {
+            setConnectionDegraded(true);
+            return { profile: lastProfileRef.current, error: null };
+          }
+
+          if (!isDefinitiveAuthRevocation(lastError)) {
+            setProfileError(
+              "We could not refresh your account details right now. Check your connection and try again.",
+            );
+            setConnectionDegraded(true);
+          }
+          return { profile: null, error: lastError };
+        } finally {
+          setIsSyncing(false);
+          if (inFlightProfileRef.current?.userId === currentUser.id) {
+            inFlightProfileRef.current = null;
+          }
+        }
+      })();
+
+      inFlightProfileRef.current = { userId: currentUser.id, promise: task };
+      return task;
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     setTimeoutWarningSeconds(null);
@@ -173,11 +255,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setSession(null);
     setUser(null);
     setProfile(null);
+    setProfileError(null);
+    setConnectionDegraded(false);
+    lastProfileRef.current = null;
+    inFlightProfileRef.current = null;
     navigate("/login", { replace: true });
   }, [navigate]);
 
   useEffect(() => {
     let active = true;
+    let activeLocalSession: Session | null = null;
 
     const checkUser = async () => {
       try {
@@ -191,59 +278,87 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           setSession(null);
           setUser(null);
           setProfile(null);
+          setProfileError(null);
+          setConnectionDegraded(false);
           return;
         }
+
+        activeLocalSession = localSession;
 
         // Parallelize server JWT verification and authoritative profile lookup
         const [userVerifyRes, profileRes] = await Promise.all([
           withAuthTimeout(supabase.auth.getUser()).then(
-            (res): { user: User | null; error: Error | null } => ({
+            (res): { user: User | null; error: AuthErrorLike | null } => ({
               user: res.data.user,
-              error: res.error,
+              error: res.error as AuthErrorLike | null,
             }),
-            (): { user: User | null; error: Error | null } => ({
+            (err): { user: User | null; error: AuthErrorLike | null } => ({
               user: null,
-              error: new Error("Auth server unreachable"),
+              error: {
+                message:
+                  err instanceof Error ? err.message : "Auth server unreachable",
+              },
             }),
           ),
-          fetchAndSetProfile(localSession.user),
+          fetchAndSetProfile(localSession.user, {
+            preserveExistingOnError: true,
+          }),
         ]);
         if (!active) return;
 
         const verifiedUser = userVerifyRes.user;
-        if (userVerifyRes.error || !verifiedUser) {
+        if (userVerifyRes.error) {
+          if (isDefinitiveAuthRevocation(userVerifyRes.error)) {
+            await clearUnverifiedSession({
+              title: "Session expired",
+              message: "Your session has ended. Please sign in again.",
+              type: "warning",
+            });
+            return;
+          }
+          // Transient mobile timeout / network / 5xx error: keep the active local session
+          // alive instead of falsely logging the user out.
+          setConnectionDegraded(true);
+        } else if (!verifiedUser) {
           await clearUnverifiedSession({
-            title: "Session verification failed",
-            message: "Your session could not be verified with the server. Sign in again.",
+            title: "Session expired",
+            message: "Your session has ended. Please sign in again.",
             type: "warning",
           });
           return;
         }
 
-        clearPrivateQueryCacheIfIdentityChanged(verifiedUser.id);
+        const resolvedUser = verifiedUser ?? localSession.user;
+        clearPrivateQueryCacheIfIdentityChanged(resolvedUser.id);
 
-        if (profileRes.error) {
+        if (profileRes.error && isDefinitiveAuthRevocation(profileRes.error)) {
           await clearUnverifiedSession({
-            title: "Server verification failed",
-            message: "Database verification is currently unavailable. Signed out to protect clinical records.",
+            title: "Session expired",
+            message: "Please sign in again.",
             type: "warning",
           });
           return;
         }
 
         setSession(localSession);
-        setUser(verifiedUser);
+        setUser(resolvedUser);
 
         const clocks = syncSessionClocks(
-          verifiedUser.id,
+          resolvedUser.id,
           localSession.access_token,
         );
         lastActivityRef.current = clocks.lastActivityAt;
         sessionStartedRef.current = clocks.sessionStartedAt;
       } catch (err) {
-        console.error("Session bootstrap error:", err);
-        if (active) {
-          await clearUnverifiedSession();
+        console.warn("Session bootstrap hit a transient error:", err);
+        if (!active) return;
+        if (activeLocalSession?.user) {
+          setSession(activeLocalSession);
+          setUser(activeLocalSession.user);
+          setConnectionDegraded(true);
+          setProfileError(
+            "We could not refresh your account details right now. Check your connection and try again.",
+          );
         }
       } finally {
         if (active) setLoading(false);
@@ -263,6 +378,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           setSession(null);
           setUser(null);
           setProfile(null);
+          setProfileError(null);
+          setConnectionDegraded(false);
+          lastProfileRef.current = null;
+          inFlightProfileRef.current = null;
           setTimeoutWarningSeconds(null);
           if (event === "SIGNED_OUT") {
             navigate("/", { replace: true });
@@ -282,86 +401,105 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           lastActivityRef.current = clocks.lastActivityAt;
           sessionStartedRef.current = clocks.sessionStartedAt;
 
-          void fetchAndSetProfile(currentUser).then(async ({ profile: newProfile, error: profErr }) => {
+          // Defer Supabase DB queries outside the onAuthStateChange callback lock
+          // (prevents mobile WebView / Safari deadlocks in supabase-js v2).
+          window.setTimeout(() => {
             if (!active) return;
-            if (profErr) {
-              await clearUnverifiedSession({
-                title: "Sign in incomplete",
-                message: "Unable to verify profile record on server.",
-                type: "error",
-              });
-              return;
-            }
-            setSession(nextSession);
-            setUser(currentUser);
-
-            const newRole = newProfile
-              ? normalizeRole(newProfile.role)
-              : "Patient";
-            const loc = locationRef.current;
-            const currentPath = loc.pathname;
-            const isPublicEntry =
-              currentPath === "/" ||
-              currentPath === "/landing" ||
-              currentPath === "/login" ||
-              currentPath === "/register" ||
-              currentPath === "/admin-setup";
-
-            if (isPublicEntry) {
-              if (!newProfile?.onboarding_completed) {
-                navigate("/onboarding", { replace: true });
-              } else {
-                const stateFrom = (
-                  loc.state as {
-                    from?: { pathname?: string; search?: string };
-                  } | null
-                )?.from;
-                const rawTarget = stateFrom?.pathname
-                  ? `${stateFrom.pathname}${stateFrom.search || ""}`
-                  : null;
-                navigate(sanitizeIntendedPath(rawTarget, newRole), {
-                  replace: true,
+            void fetchAndSetProfile(currentUser, {
+              preserveExistingOnError: true,
+            }).then(async ({ profile: newProfile, error: profErr }) => {
+              if (!active) return;
+              if (profErr && isDefinitiveAuthRevocation(profErr)) {
+                await clearUnverifiedSession({
+                  title: "Session expired",
+                  message: "Please sign in again.",
+                  type: "warning",
                 });
+                return;
               }
-            }
-          });
+              setSession(nextSession);
+              setUser(currentUser);
+              if (profErr) {
+                return;
+              }
+
+              const newRole = newProfile
+                ? normalizeRole(newProfile.role)
+                : "Patient";
+              const loc = locationRef.current;
+              const currentPath = loc.pathname;
+              const isPublicEntry =
+                currentPath === "/" ||
+                currentPath === "/landing" ||
+                currentPath === "/login" ||
+                currentPath === "/register" ||
+                currentPath === "/admin-setup";
+
+              if (isPublicEntry) {
+                if (!newProfile?.onboarding_completed) {
+                  navigate("/onboarding", { replace: true });
+                } else {
+                  const stateFrom = (
+                    loc.state as {
+                      from?: { pathname?: string; search?: string };
+                    } | null
+                  )?.from;
+                  const rawTarget = stateFrom?.pathname
+                    ? `${stateFrom.pathname}${stateFrom.search || ""}`
+                    : null;
+                  navigate(sanitizeIntendedPath(rawTarget, newRole), {
+                    replace: true,
+                  });
+                }
+              }
+            });
+          }, 0);
         } else if (event === "TOKEN_REFRESHED") {
           setSession(nextSession);
           setUser(currentUser);
+          setConnectionDegraded(false);
         }
       },
     );
 
-    // Re-verify live server auth when returning to tab so revoked sessions cannot linger,
+    // Re-verify live server auth when returning to tab or regaining connectivity,
     // without wiping active mobile sessions on transient cellular wake-up timeouts.
-    const handleVisibilityRevalidate = () => {
-      if (document.visibilityState === "visible" && navigator.onLine) {
-        void (async () => {
+    const revalidateLiveSession = () => {
+      if (!navigator.onLine) return;
+      void (async () => {
+        try {
           const {
             data: { session: localSession },
-          } = await supabase.auth.getSession();
-          if (!localSession?.user) return;
-          const userResult = await withAuthTimeout(supabase.auth.getUser(), 15_000).then(
-            (res): { user: User | null; error: { message?: string; status?: number } | null } => ({
+          } = await withAuthTimeout(supabase.auth.getSession(), 12_000);
+          if (!localSession?.user || !active) return;
+
+          const userResult = await withAuthTimeout(
+            supabase.auth.getUser(),
+            15_000,
+          ).then(
+            (res): { user: User | null; error: AuthErrorLike | null } => ({
               user: res.data.user,
-              error: res.error,
+              error: res.error as AuthErrorLike | null,
             }),
-            (): { user: User | null; error: { message?: string; status?: number } | null } => ({
+            (err): { user: User | null; error: AuthErrorLike | null } => ({
               user: null,
-              error: { message: "timeout" },
+              error: {
+                message: err instanceof Error ? err.message : "timeout",
+              },
             }),
           );
           if (!active) return;
           if (userResult.error) {
-            const status = userResult.error.status;
-            if (status === 401 || status === 403) {
+            if (isDefinitiveAuthRevocation(userResult.error)) {
               await clearUnverifiedSession({
                 title: "Session expired",
                 message: "Please sign in again.",
                 type: "warning",
               });
               navigate("/login", { replace: true });
+              return;
             }
+            setConnectionDegraded(true);
             return;
           }
           if (!userResult.user) {
@@ -371,16 +509,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
               type: "warning",
             });
             navigate("/login", { replace: true });
+            return;
           }
-        })();
+
+          setConnectionDegraded(false);
+          if (!lastProfileRef.current || lastProfileRef.current.id !== userResult.user.id) {
+            void fetchAndSetProfile(userResult.user, {
+              preserveExistingOnError: true,
+            });
+          }
+        } catch {
+          if (active) setConnectionDegraded(true);
+        }
+      })();
+    };
+
+    const handleVisibilityRevalidate = () => {
+      if (document.visibilityState === "visible") {
+        revalidateLiveSession();
       }
     };
+    const handleOnlineRecover = () => {
+      revalidateLiveSession();
+    };
     document.addEventListener("visibilitychange", handleVisibilityRevalidate);
+    window.addEventListener("online", handleOnlineRecover);
 
     return () => {
       active = false;
       authListener.subscription.unsubscribe();
       document.removeEventListener("visibilitychange", handleVisibilityRevalidate);
+      window.removeEventListener("online", handleOnlineRecover);
     };
   }, [clearUnverifiedSession, fetchAndSetProfile, navigate]);
 
@@ -604,6 +763,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     userRole,
     loading,
     isSyncing,
+    profileError,
+    connectionDegraded,
     globalNotification,
     login,
     register,

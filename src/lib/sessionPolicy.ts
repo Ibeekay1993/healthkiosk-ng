@@ -117,3 +117,46 @@ export function extractJwtSessionId(accessToken?: string | null): string | null 
     return null;
   }
 }
+
+export interface AuthErrorLike {
+  status?: number;
+  code?: string;
+  message?: string;
+}
+
+const REVOCATION_ERROR_CODES = new Set([
+  "PGRST301",
+  "PGRST302",
+  "session_not_found",
+  "session_expired",
+  "user_not_found",
+  "user_banned",
+  "bad_jwt",
+  "invalid_jwt",
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+]);
+
+const REVOCATION_MESSAGE_PATTERN =
+  /jwt expired|invalid jwt|user from sub claim.*does not exist|session.*not found|refresh token.*not found|invalid claim/i;
+
+/**
+ * Distinguishes definitive server-side session revocation (where clearing the
+ * local session is required for security) from transient network, timeout,
+ * WebView lock, or 5xx errors (where logging the user out would be harmful).
+ */
+export function isDefinitiveAuthRevocation(error: AuthErrorLike | null | undefined): boolean {
+  if (!error) return false;
+  if (error.status === 401 || error.status === 403) return true;
+  if (typeof error.code === "string" && REVOCATION_ERROR_CODES.has(error.code)) return true;
+  if (
+    typeof error.status === "number" &&
+    (error.status === 0 || error.status >= 500 || error.status === 408 || error.status === 429)
+  ) {
+    return false;
+  }
+  if (typeof error.message === "string" && REVOCATION_MESSAGE_PATTERN.test(error.message)) {
+    return true;
+  }
+  return false;
+}

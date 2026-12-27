@@ -319,13 +319,18 @@ export const ConsultationService = {
     senderId: string,
     senderType: 'patient' | 'doctor' | 'ai',
     message: string,
-  ): Promise<void> {
-    await supabase.from('chat_messages').insert({
-      consultation_id: consultationId,
-      sender_id: senderId,
-      sender_type: senderType,
-      message,
-    });
+  ): Promise<string | null> {
+    const { data } = await supabase
+      .from('chat_messages')
+      .insert({
+        consultation_id: consultationId,
+        sender_id: senderId,
+        sender_type: senderType,
+        message,
+      })
+      .select('id')
+      .maybeSingle();
+    return data?.id || null;
   },
 
   async saveAiTriageSummary(params: {

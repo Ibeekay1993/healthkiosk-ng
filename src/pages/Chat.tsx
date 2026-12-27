@@ -568,10 +568,10 @@ const ChatPage: React.FC = () => {
           </div>
         )}
 
-        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto bg-background/60 p-5">
+        <div ref={scrollRef} className="min-h-0 flex-1 space-y-3.5 overflow-y-auto bg-background/60 p-4 sm:p-5">
           {messages.map((msg) => (
             <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`flex max-w-[85%] gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+              <div className={`flex max-w-[88%] gap-2.5 sm:max-w-[78%] ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
                 <div
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs ${
                     msg.role === 'user'
@@ -582,13 +582,13 @@ const ChatPage: React.FC = () => {
                   {msg.role === 'user' ? <User size={15} strokeWidth={1.6} /> : <Bot size={15} strokeWidth={1.6} />}
                 </div>
                 <div
-                  className={`rounded-xl px-4 py-3 text-left text-sm leading-relaxed ${
+                  className={`min-w-0 rounded-xl px-3.5 py-2.5 text-left text-sm leading-relaxed ${
                     msg.role === 'user'
                       ? 'bg-primary text-primary-foreground'
                       : 'border border-border bg-card text-foreground'
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">{msg.content}</p>
+                  <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                 </div>
               </div>
             </div>
@@ -625,14 +625,14 @@ const ChatPage: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-2.5 border-t border-border bg-white p-4">
+          <div className="shrink-0 flex items-center gap-2 border-t border-border bg-white p-3 sm:p-4">
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
               placeholder="Describe your symptoms or duration"
-              className="h-10 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20 placeholder:text-muted-foreground"
+              className="h-10 w-full rounded-lg border border-input bg-background px-3.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-ring/20 placeholder:text-muted-foreground sm:text-sm"
             />
             <Button
               type="button"

@@ -107,7 +107,13 @@ async function handleSupabaseProxy(request: Request, url: URL): Promise<Response
   }
 
   const upstreamPath = url.pathname.replace(/^\/api\/supabase/, "") || "/";
-  const upstreamUrl = `${baseUrl.replace(/\/$/, "")}${upstreamPath}${url.search}`;
+  const upstreamParams = new URLSearchParams(url.search);
+  // Browser WebSocket handshakes pass apikey in the query string instead of headers.
+  if (upstreamParams.get("apikey") === "session-gateway") {
+    upstreamParams.set("apikey", publishableKey);
+  }
+  const searchStr = upstreamParams.toString();
+  const upstreamUrl = `${baseUrl.replace(/\/$/, "")}${upstreamPath}${searchStr ? `?${searchStr}` : ""}`;
 
   const upstreamHeaders = new Headers();
   for (const [key, value] of request.headers.entries()) {

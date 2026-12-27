@@ -81,21 +81,21 @@ const Consultation = () => {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-6xl space-y-2.5 sm:space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Button
             size="sm"
             variant="ghost"
             onClick={() => navigate(-1)}
-            className="h-9 px-2.5 text-secondary-foreground"
+            className="h-8 px-2 text-secondary-foreground"
           >
-            <ArrowLeft size={16} strokeWidth={1.5} className="mr-1.5" /> Back
+            <ArrowLeft size={16} strokeWidth={1.5} className="mr-1" /> Back
           </Button>
           <StatusBadge tone={stageTone.tone} label={stageTone.label} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {isDoctorUser && session.patientIdState && (
             <>
               <Button

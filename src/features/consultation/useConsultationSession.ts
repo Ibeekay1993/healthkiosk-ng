@@ -275,7 +275,53 @@ export function useConsultationSession({
       )
       .subscribe();
 
+    // Lightweight fallback sync every 3.5s while visible so messages always arrive
+    // automatically even on mobile networks that drop WebSockets.
+    const pollMessages = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { data: rows } = await supabase
+        .from("chat_messages")
+        .select("id, sender_id, sender_type, message, created_at")
+        .eq("consultation_id", consultationId)
+        .in("sender_type", ["doctor", "patient"])
+        .order("created_at", { ascending: true })
+        .limit(100);
+      if (!rows || rows.length === 0) return;
+
+      setMessages((prev) => {
+        const knownIds = new Set(prev.map((m) => m.id));
+        const additions: ConsultationMessage[] = [];
+        for (const row of rows) {
+          if (knownIds.has(row.id)) continue;
+          const rowTime = row.created_at ? new Date(row.created_at) : new Date();
+          const senderRole: "doctor" | "patient" =
+            row.sender_type === "doctor" ? "doctor" : "patient";
+          // Avoid duplicating an optimistic local message sent seconds earlier
+          const matchesOptimistic = prev.some(
+            (m) =>
+              m.id.startsWith("msg-") &&
+              m.sender === senderRole &&
+              m.text === row.message &&
+              Math.abs(m.timestamp.getTime() - rowTime.getTime()) < 60_000,
+          );
+          if (matchesOptimistic) continue;
+          additions.push({
+            id: row.id,
+            text: row.message,
+            sender: senderRole,
+            timestamp: rowTime,
+          });
+        }
+        return additions.length > 0 ? [...prev, ...additions] : prev;
+      });
+    };
+
+    const intervalId = window.setInterval(() => {
+      void pollMessages();
+    }, 3500);
+
     return () => {
+      window.clearInterval(intervalId);
       void supabase.removeChannel(channel);
     };
   }, [consultationId, userId]);
@@ -368,9 +414,10 @@ export function useConsultationSession({
     if (!trimmed || isLoading) return;
 
     const localSender: "patient" | "doctor" = isDoctorUser ? "doctor" : "patient";
+    const tempId = `msg-${Date.now()}`;
     setMessages((prev) => [
       ...prev,
-      { id: `msg-${Date.now()}`, text: trimmed, sender: localSender, timestamp: new Date() },
+      { id: tempId, text: trimmed, sender: localSender, timestamp: new Date() },
     ]);
 
     const history = [
@@ -385,7 +432,12 @@ export function useConsultationSession({
     setIsLoading(true);
 
     if (isUuid(consultationId) && userId) {
-      await ConsultationService.saveMessage(consultationId, userId, localSender, trimmed);
+      const savedId = await ConsultationService.saveMessage(consultationId, userId, localSender, trimmed);
+      if (savedId) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? { ...m, id: savedId } : m)),
+        );
+      }
     }
 
     if (!isDoctorUser && stage === "ai-triage") {

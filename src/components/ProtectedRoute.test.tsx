@@ -96,4 +96,40 @@ describe("ProtectedRoute", () => {
 
     expect(screen.getByText("Patient Home")).toBeInTheDocument();
   });
+
+  it("shows a retry screen instead of redirecting to onboarding on transient profile errors", () => {
+    const refreshProfile = vi.fn();
+    mockUseAuth.mockReturnValue({
+      user: { id: "u3" },
+      loading: false,
+      isSyncing: false,
+      profile: null,
+      profileError: "Network timeout",
+      userRole: null,
+      logout: vi.fn(),
+      refreshProfile,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Routes>
+          <Route path="/onboarding" element={<div>Onboarding View</div>} />
+          <Route path="/login" element={<div>Login View</div>} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <div>Dashboard View</div>
+              </ProtectedRoute>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Connection interrupted")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("Onboarding View")).not.toBeInTheDocument();
+    expect(screen.queryByText("Login View")).not.toBeInTheDocument();
+  });
 });

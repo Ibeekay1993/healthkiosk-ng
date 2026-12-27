@@ -10,6 +10,7 @@ interface MetricTileProps {
   icon?: LucideIcon;
   highlight?: boolean;
   className?: string;
+  onClick?: () => void;
 }
 
 /**
@@ -23,11 +24,27 @@ export const MetricTile: React.FC<MetricTileProps> = ({
   icon: Icon,
   highlight = false,
   className,
+  onClick,
 }) => {
   return (
     <Card
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
       className={cn(
         'flex flex-col justify-between gap-2 rounded-xl border border-[#B7CCD3] bg-white p-4 shadow-[0_2px_8px_rgba(12,26,33,0.05)]',
+        onClick &&
+          'cursor-pointer text-left transition-clinical hover:border-[#0B5F73] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5F73]',
         className
       )}
     >

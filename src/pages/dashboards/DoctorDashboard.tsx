@@ -226,26 +226,46 @@ const DoctorDashboard: React.FC = () => {
       <VerificationNotice verified={verified} role="Doctor" />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <MetricTile label="Waiting queue" value={pendingConsultations.length} hint="Unclaimed cases" icon={Users} />
-        <MetricTile label="Active sessions" value={activeConsultations.length} hint="In progress" icon={Activity} />
+        <MetricTile
+          label="Waiting queue"
+          value={pendingConsultations.length}
+          hint="Unclaimed cases"
+          icon={Users}
+          onClick={() => document.getElementById('waiting-queue')?.scrollIntoView({ behavior: 'smooth' })}
+        />
+        <MetricTile
+          label="Active sessions"
+          value={activeConsultations.length}
+          hint={activeConsultations.length > 0 ? 'Tap to open room' : 'In progress'}
+          icon={Activity}
+          onClick={() => {
+            if (activeConsultations.length > 0) {
+              navigate('/consultation', { state: { consultationId: activeConsultations[0].id } });
+            } else {
+              document.getElementById('active-consultations')?.scrollIntoView({ behavior: 'smooth' });
+            }
+          }}
+        />
         <MetricTile
           label="Wallet balance"
           value={`NGN ${balance.toLocaleString()}`}
           hint="Available earnings"
           icon={Wallet}
           highlight
+          onClick={() => navigate('/dashboards/doctor/wallet')}
         />
         <MetricTile
           label="Oldest wait"
           value={pendingConsultations.length > 0 ? getWaitTime(pendingConsultations[0]?.created_at) : '0m'}
           hint="Front of queue"
           icon={Clock}
+          onClick={() => document.getElementById('waiting-queue')?.scrollIntoView({ behavior: 'smooth' })}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <Card className="rounded-xl border border-border bg-card shadow-xs">
+          <Card id="waiting-queue" className="scroll-mt-20 rounded-xl border border-border bg-card shadow-xs">
             <CardHeader className="flex-col gap-3 border-b border-[#B7CCD3] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base font-medium text-[#0C1A21]">Waiting patients</CardTitle>
@@ -401,7 +421,7 @@ const DoctorDashboard: React.FC = () => {
         </div>
 
         <div className="space-y-6">
-          <Card>
+          <Card id="active-consultations" className="scroll-mt-20">
             <CardHeader className="border-b border-[#B7CCD3] px-5 py-4">
               <CardTitle className="text-base font-medium text-[#0C1A21]">Active consultations</CardTitle>
             </CardHeader>

@@ -4,6 +4,7 @@ import {
   DEFAULT_IDLE_TIMEOUT_MS,
   evaluateSessionTiming,
   extractJwtSessionId,
+  isDefinitiveAuthRevocation,
   KIOSK_IDLE_TIMEOUT_MS,
   MAX_SESSION_LIFETIME_MS,
 } from "@/lib/sessionPolicy";
@@ -56,5 +57,20 @@ describe("sessionPolicy", () => {
     const payload = btoa(JSON.stringify({ session_id: "11111111-2222-4333-8444-555555555555" }));
     expect(extractJwtSessionId(`hdr.${payload}.sig`)).toBe("11111111-2222-4333-8444-555555555555");
     expect(extractJwtSessionId("malformed")).toBeNull();
+  });
+
+  it("classifies only real session revocations as sign-out errors", () => {
+    expect(isDefinitiveAuthRevocation({ status: 401 })).toBe(true);
+    expect(isDefinitiveAuthRevocation({ status: 403 })).toBe(true);
+    expect(isDefinitiveAuthRevocation({ code: "PGRST301" })).toBe(true);
+    expect(isDefinitiveAuthRevocation({ code: "session_not_found" })).toBe(true);
+    expect(isDefinitiveAuthRevocation({ message: "JWT expired" })).toBe(true);
+
+    expect(isDefinitiveAuthRevocation({ message: "Authentication service did not respond in time." })).toBe(false);
+    expect(isDefinitiveAuthRevocation({ message: "Failed to fetch" })).toBe(false);
+    expect(isDefinitiveAuthRevocation({ status: 503, message: "Service unavailable" })).toBe(false);
+    expect(isDefinitiveAuthRevocation({ status: 0, message: "Network error" })).toBe(false);
+    expect(isDefinitiveAuthRevocation({ status: 429, message: "Too many requests" })).toBe(false);
+    expect(isDefinitiveAuthRevocation(null)).toBe(false);
   });
 });

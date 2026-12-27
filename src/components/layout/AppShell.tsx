@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, WifiOff, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getNavigationForRole } from '@/config/navigation';
 import { HealthKioskMark } from '@/components/TopNav';
@@ -16,7 +16,7 @@ interface AppShellProps {
  * Shared clinical application shell across all 7 roles.
  */
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
-  const { user, profile, userRole, logout } = useAuth();
+  const { user, profile, userRole, connectionDegraded, isSyncing, refreshProfile, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -200,6 +200,27 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </header>
 
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:pb-10">
+          {connectionDegraded && (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#B7CCD3] bg-white px-3.5 py-2.5 text-sm text-[#263840]"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <WifiOff size={15} strokeWidth={1.6} className="shrink-0 text-[#0B5F73]" />
+                <span>
+                  Connection is unstable. You are still signed in — some updates may be delayed.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={refreshProfile}
+                disabled={isSyncing}
+                className="shrink-0 rounded-md border border-[#B7CCD3] bg-[#F4F8F9] px-2.5 py-1 text-sm font-medium text-[#0B5F73] hover:bg-[#DDECEF] disabled:opacity-60"
+              >
+                {isSyncing ? 'Checking…' : 'Retry'}
+              </button>
+            </div>
+          )}
           {children}
         </main>
       </div>
