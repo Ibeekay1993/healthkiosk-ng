@@ -40,7 +40,7 @@ describe("sessionPolicy", () => {
     expect(patientEval.idleRemainingMs).toBe(DEFAULT_IDLE_TIMEOUT_MS - KIOSK_IDLE_TIMEOUT_MS);
   });
 
-  it("enforces absolute 10-hour maximum session cap regardless of recent activity", () => {
+  it("enforces absolute 12-hour maximum session cap regardless of recent activity", () => {
     const start = 1_700_000_000_000;
     const now = start + MAX_SESSION_LIFETIME_MS;
     const result = evaluateSessionTiming({

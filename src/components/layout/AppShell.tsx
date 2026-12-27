@@ -199,7 +199,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:pb-10">
+        <main
+          className={cn(
+            'flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8',
+            ['/consultation', '/consult', '/consults'].includes(location.pathname)
+              ? 'py-2.5 pb-20 lg:py-3 lg:pb-3'
+              : 'py-5 pb-24 lg:pb-10'
+          )}
+        >
           {connectionDegraded && (
             <div
               role="status"

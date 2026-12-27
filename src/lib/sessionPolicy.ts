@@ -7,13 +7,13 @@ export const SESSION_SUBJECT_STORAGE_KEY = "healthkiosk-session-subject";
 export const AUTH_SYNC_STORAGE_KEY = "healthkiosk-auth-sync";
 export const AUTH_SYNC_CHANNEL = "healthkiosk-auth-sync";
 
-export const MAX_SESSION_LIFETIME_MS = 10 * 60 * 60 * 1000; // 10 hours absolute cap
+export const MAX_SESSION_LIFETIME_MS = 12 * 60 * 60 * 1000; // 12 hours absolute cap
 export const IDLE_WARNING_BEFORE_MS = 2 * 60 * 1000; // 2 min warning before auto sign-out
 export const ACTIVITY_THROTTLE_MS = 15_000;
 
-export const ADMIN_IDLE_TIMEOUT_MS = 15 * 60 * 1000; // 15 min for privileged admin sessions
-export const KIOSK_IDLE_TIMEOUT_MS = 20 * 60 * 1000; // 20 min for shared physical kiosk desks
-export const DEFAULT_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 min standard telemedicine idle limit
+export const ADMIN_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 min for privileged admin sessions
+export const KIOSK_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 min for shared physical kiosk desks
+export const DEFAULT_IDLE_TIMEOUT_MS = 60 * 60 * 1000; // 60 min (1 hour) standard telemedicine idle limit
 
 export function getSessionInactivityTimeout(role: UserRole | string | null | undefined): number {
   if (role === "Admin" || role === "admin") return ADMIN_IDLE_TIMEOUT_MS;

@@ -1,6 +1,24 @@
+import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, FileText, FlaskConical, Pill, Video } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  ArrowLeft,
+  Bot,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  FlaskConical,
+  Pill,
+  Video,
+} from "lucide-react";
 import { AppSpinner, PageLoader } from "@/components/ui/AppSpinner";
 import { useAuth } from "@/contexts/AuthContext";
 import { isUuid } from "@/services/api/consultation.service";
@@ -26,6 +44,8 @@ const Consultation = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, profile, userRole } = useAuth();
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [showAiTranscript, setShowAiTranscript] = useState(false);
 
   const routeState = (location.state as ConsultationLocationState) ?? null;
   const requestedConsultationId =
@@ -49,6 +69,8 @@ const Consultation = () => {
     initialUserId: user?.id ?? null,
     profileFullName: profile?.full_name,
   });
+
+  const hasAiTriage = Boolean(session.aiSummary || session.aiTranscript.length > 0);
 
   const handleVideoCall = () => {
     navigate("/video", {
@@ -81,9 +103,9 @@ const Consultation = () => {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-2.5 sm:space-y-3">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <Button
             size="sm"
             variant="ghost"
@@ -95,16 +117,32 @@ const Consultation = () => {
           <StatusBadge tone={stageTone.tone} label={stageTone.label} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {hasAiTriage && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAiDialogOpen(true)}
+              className="h-8 gap-1.5 border-[#0B5F73]/40 bg-white px-2.5 text-xs font-medium text-[#0B5F73] hover:bg-[#DDECEF]/50 sm:text-sm"
+            >
+              <Bot size={15} strokeWidth={1.6} />
+              AI triage
+              {session.aiTranscript.length > 0 && (
+                <span className="rounded bg-[#DDECEF] px-1.5 py-0.5 text-[11px] leading-none text-[#0C1A21]">
+                  {session.aiTranscript.length}
+                </span>
+              )}
+            </Button>
+          )}
           {isDoctorUser && session.patientIdState && (
             <>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => navigate(`/reports?patientId=${session.patientIdState}`)}
-                className="h-9 gap-1.5 border-border text-foreground"
+                className="h-8 gap-1.5 border-border px-2.5 text-xs text-foreground sm:text-sm"
               >
-                <FileText size={16} strokeWidth={1.5} className="text-[#465A63]" />
+                <FileText size={15} strokeWidth={1.5} className="text-[#465A63]" />
                 Patient record
               </Button>
               <Button
@@ -117,9 +155,9 @@ const Consultation = () => {
                     }`,
                   )
                 }
-                className="h-9 gap-1.5 border-border text-foreground"
+                className="h-8 gap-1.5 border-border px-2.5 text-xs text-foreground sm:text-sm"
               >
-                <Pill size={16} strokeWidth={1.5} className="text-[#465A63]" />
+                <Pill size={15} strokeWidth={1.5} className="text-[#465A63]" />
                 Prescribe
               </Button>
               <Button
@@ -132,16 +170,16 @@ const Consultation = () => {
                     }`,
                   )
                 }
-                className="h-9 gap-1.5 border-border text-foreground"
+                className="h-8 gap-1.5 border-border px-2.5 text-xs text-foreground sm:text-sm"
               >
-                <FlaskConical size={16} strokeWidth={1.5} className="text-[#465A63]" />
+                <FlaskConical size={15} strokeWidth={1.5} className="text-[#465A63]" />
                 Order lab
               </Button>
             </>
           )}
           {(session.stage === "live-chat" || isDoctorUser) && (
-            <Button size="sm" variant="outline" onClick={handleVideoCall} className="h-9 gap-2">
-              <Video size={16} strokeWidth={1.5} className="text-[#465A63]" />
+            <Button size="sm" variant="outline" onClick={handleVideoCall} className="h-8 gap-1.5 px-2.5 text-xs sm:text-sm">
+              <Video size={15} strokeWidth={1.5} className="text-[#465A63]" />
               Video call
             </Button>
           )}
@@ -152,7 +190,7 @@ const Consultation = () => {
                 size="sm"
                 onClick={() => void session.handleDoctorComplete()}
                 disabled={session.isCompletingDoctor}
-                className="h-9"
+                className="h-8 px-3 text-xs sm:text-sm"
               >
                 {session.isCompletingDoctor ? <AppSpinner /> : "Mark complete"}
               </Button>
@@ -166,12 +204,7 @@ const Consultation = () => {
         doctorInfo={session.doctorInfo}
         patientName={session.patientName}
         messages={session.messages}
-        aiSummary={session.aiSummary}
-        aiRecommendedSpecialty={session.aiRecommendedSpecialty}
-        aiSeverity={session.aiSeverity}
-        aiTranscript={session.aiTranscript}
-        isSummarizingAi={session.isSummarizingAi}
-        onGenerateAiSummary={() => void session.handleGenerateAiSummary()}
+        hasAiTriage={hasAiTriage}
         input={session.input}
         isLoading={session.isLoading}
         messagesEndRef={session.messagesEndRef}
@@ -189,6 +222,104 @@ const Consultation = () => {
           onConfirmDone={() => void session.handleConfirmDone()}
         />
       )}
+
+      <Dialog open={aiDialogOpen} onOpenChange={setAiDialogOpen}>
+        <DialogContent className="max-w-2xl gap-4 border-[#B7CCD3] bg-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-[#0C1A21]">
+              <Bot size={18} strokeWidth={1.6} className="text-[#0B5F73]" />
+              AI triage summary
+            </DialogTitle>
+            <DialogDescription>
+              Intake summary and optional full AI conversation attached to this consultation.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {(session.aiRecommendedSpecialty || session.aiSeverity) && (
+              <div className="flex flex-wrap gap-1.5">
+                {session.aiRecommendedSpecialty && (
+                  <span className="rounded-md border border-[#B7CCD3] bg-[#F4F8F9] px-2.5 py-0.5 text-xs font-medium text-[#263840]">
+                    {session.aiRecommendedSpecialty}
+                  </span>
+                )}
+                {session.aiSeverity && (
+                  <span className="rounded-md border border-[#B7CCD3] bg-[#F4F8F9] px-2.5 py-0.5 text-xs font-medium capitalize text-[#263840]">
+                    {session.aiSeverity}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3.5 text-sm leading-relaxed text-[#0C1A21]">
+              {session.aiSummary ? (
+                <p className="whitespace-pre-wrap break-words">{session.aiSummary}</p>
+              ) : (
+                <p className="text-[#465A63]">
+                  No summary saved yet. Click Summarize below to generate one from the AI chat.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {isDoctorUser && session.aiTranscript.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void session.handleGenerateAiSummary()}
+                  disabled={session.isSummarizingAi}
+                  className="h-9 border-[#B7CCD3] text-[#0B5F73] hover:bg-[#DDECEF]/50"
+                >
+                  {session.isSummarizingAi ? "Summarizing..." : "Summarize"}
+                </Button>
+              )}
+              {session.aiTranscript.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowAiTranscript((v) => !v)}
+                  className="h-9 gap-1.5 border-[#B7CCD3] text-[#0C1A21]"
+                >
+                  {showAiTranscript
+                    ? "Hide AI chat"
+                    : `Show AI chat (${session.aiTranscript.length})`}
+                  {showAiTranscript ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </Button>
+              )}
+            </div>
+
+            {showAiTranscript && session.aiTranscript.length > 0 && (
+              <div className="max-h-[42vh] space-y-2.5 overflow-y-auto rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3">
+                {session.aiTranscript.map((entry, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-md border border-[#B7CCD3]/70 bg-white px-3 py-2 text-sm leading-relaxed"
+                  >
+                    <p className="mb-0.5 text-xs font-medium text-[#0B5F73]">
+                      {entry.role === "user" ? session.patientName : "AI assistant"}
+                    </p>
+                    <p className="whitespace-pre-wrap break-words text-[#263840]">
+                      {entry.content}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              onClick={() => setAiDialogOpen(false)}
+              className="h-9"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

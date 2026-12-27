@@ -601,7 +601,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           title: "Session Timed Out",
           message:
             evaluation.reason === "max_lifetime"
-              ? "Your 10-hour session limit ended for security. Please sign in again."
+              ? "Your 12-hour session limit ended for security. Please sign in again."
               : "You were signed out due to inactivity to protect patient records.",
           type: "warning",
         });
