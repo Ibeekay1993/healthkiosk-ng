@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDoctorDashboardData } from '@/hooks/use-healthkiosk-data';
@@ -108,17 +108,17 @@ const DoctorDashboard: React.FC = () => {
 
   const doctorId = dashboardData?.doctorId || null;
   const verified = dashboardData?.verified || false;
-  const activeConsultations = (dashboardData?.activeConsultations || []) as DoctorConsultationItem[];
+  const activeConsultations = useMemo(
+    () => (dashboardData?.activeConsultations || []) as DoctorConsultationItem[],
+    [dashboardData?.activeConsultations],
+  );
   const pendingConsultations = (dashboardData?.pendingConsultations || []) as DoctorConsultationItem[];
   const balance = dashboardData?.balance || 0;
 
+  // Never auto-select a patient; only clear selection if the case is no longer active.
   useEffect(() => {
-    if (activeConsultations.length === 0) {
+    if (selectedActiveId && !activeConsultations.some((c) => c.id === selectedActiveId)) {
       setSelectedActiveId(null);
-      return;
-    }
-    if (!selectedActiveId || !activeConsultations.some((c) => c.id === selectedActiveId)) {
-      setSelectedActiveId(activeConsultations[0].id);
     }
   }, [activeConsultations, selectedActiveId]);
 
@@ -487,14 +487,22 @@ const DoctorDashboard: React.FC = () => {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div
+          className={
+            selectedActive
+              ? 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'
+              : 'block'
+          }
+        >
           <Card className="rounded-xl border border-border bg-card shadow-xs">
             <CardHeader className="border-b border-[#B7CCD3] px-5 py-4">
               <CardTitle className="text-base font-medium text-[#0C1A21]">
                 Active conversations
               </CardTitle>
               <p className="mt-0.5 text-sm text-[#465A63]">
-                Select a patient locked to you to open chat, record, prescriptions, or clinical notes.
+                {selectedActive
+                  ? 'Click another patient card to switch, or close notes below.'
+                  : 'Click a patient to open their private clinical notes and tools.'}
               </p>
             </CardHeader>
             <CardContent className="space-y-3 p-4">
@@ -611,19 +619,28 @@ const DoctorDashboard: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card className="h-fit rounded-xl border border-border bg-card shadow-xs">
-            <CardHeader className="border-b border-[#B7CCD3] px-5 py-4">
-              <CardTitle className="text-base font-medium text-[#0C1A21]">
-                Clinical notes
-              </CardTitle>
-              <p className="mt-0.5 text-sm text-[#465A63]">
-                {selectedActive
-                  ? `Private note for ${selectedActive.patients?.full_name || 'selected patient'} (#CS-${selectedActive.id.slice(0, 6).toUpperCase()})`
-                  : 'Select an active conversation on the left to record notes for that patient.'}
-              </p>
-            </CardHeader>
-            <CardContent className="p-5">
-              {selectedActive ? (
+          {selectedActive && (
+            <Card className="h-fit rounded-xl border border-border bg-card shadow-xs">
+              <CardHeader className="flex-row items-start justify-between gap-2 border-b border-[#B7CCD3] px-5 py-4">
+                <div className="min-w-0">
+                  <CardTitle className="text-base font-medium text-[#0C1A21]">
+                    Clinical notes
+                  </CardTitle>
+                  <p className="mt-0.5 text-sm text-[#465A63]">
+                    Private note for {selectedActive.patients?.full_name || 'selected patient'} (#CS-{selectedActive.id.slice(0, 6).toUpperCase()})
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setSelectedActiveId(null)}
+                  className="h-8 px-2 text-xs text-[#465A63]"
+                >
+                  Close
+                </Button>
+              </CardHeader>
+              <CardContent className="p-5">
                 <div className="space-y-3">
                   <Textarea
                     placeholder="Enter assessment, differential diagnosis, and follow-up plan"
@@ -647,15 +664,9 @@ const DoctorDashboard: React.FC = () => {
                     </Button>
                   </div>
                 </div>
-              ) : (
-                <EmptyState
-                  icon={FileText}
-                  title="No patient selected"
-                  description="Claim and select an active patient conversation to write clinical notes."
-                />
-              )}
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 
