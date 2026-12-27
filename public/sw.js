@@ -7,7 +7,7 @@
    - Immediate skipWaiting + clients.claim on update, purging prior caches
    ===================================================================== */
 
-const SW_VERSION = "healthkiosk-sw-v3";
+const SW_VERSION = "healthkiosk-sw-v4";
 const STATIC_CACHE = SW_VERSION + "-static";
 
 const IMMUTABLE_EXTENSIONS = [".js", ".mjs", ".woff2", ".woff", ".ttf"];
@@ -128,4 +128,63 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
   }
+});
+
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "HealthKiosk NG",
+    body: "You have a new consultation update. Open the app to continue.",
+    url: "/consultation",
+    tag: "healthkiosk-update",
+  };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === "object") {
+        payload = {
+          title: typeof parsed.title === "string" ? parsed.title : payload.title,
+          body: typeof parsed.body === "string" ? parsed.body : payload.body,
+          url: typeof parsed.url === "string" && parsed.url.startsWith("/") ? parsed.url : payload.url,
+          tag: typeof parsed.tag === "string" ? parsed.tag : payload.tag,
+        };
+      }
+    }
+  } catch {
+    // Fallback to generic NDPA-safe notification copy
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icon-192.png",
+      badge: "/favicon-32x32.png",
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawUrl = event.notification && event.notification.data && event.notification.data.url;
+  const targetPath = typeof rawUrl === "string" && rawUrl.startsWith("/") ? rawUrl : "/consultation";
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ("focus" in client && client.url.startsWith(self.location.origin)) {
+          if ("navigate" in client) {
+            client.navigate(targetUrl).catch(() => {});
+          }
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
 });

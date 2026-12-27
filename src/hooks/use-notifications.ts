@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import { useToast } from '@/hooks/use-toast';
+import { playNotificationChime, showBrowserNotification } from '@/lib/notificationSound';
 
 export interface Notification {
   id: string;
@@ -91,12 +92,23 @@ export const useNotifications = (userId: string | undefined) => {
           const newNotification = payload.new as Notification;
           setNotifications(prev => [newNotification, ...prev]);
           setUnreadCount(prev => prev + 1);
-          
+
+          playNotificationChime('alert');
+
           // Show toast for new notification
           toast({
             title: newNotification.title,
             description: newNotification.message,
           });
+
+          if (document.visibilityState !== 'visible') {
+            void showBrowserNotification({
+              title: newNotification.title || 'HealthKiosk NG',
+              body: newNotification.message || 'Open HealthKiosk NG to view your update.',
+              url: newNotification.type === 'consultation' ? '/consultation' : '/dashboard',
+              tag: `notif-${newNotification.id}`,
+            });
+          }
         }
       )
       .subscribe();

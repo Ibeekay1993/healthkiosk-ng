@@ -63,11 +63,36 @@ export const DoctorService = {
   },
 
   async claimConsultation(doctorId: string, consultationId: string) {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('consultations')
       .update({ doctor_id: doctorId, status: 'in_progress' })
-      .eq('id', consultationId);
+      .eq('id', consultationId)
+      .select('patient_id')
+      .maybeSingle();
 
     if (error) throw error;
+
+    // Best-effort in-app notification so the patient receives a bell alert + sound immediately
+    if (data?.patient_id) {
+      try {
+        const { data: patient } = await supabase
+          .from('patients')
+          .select('user_id')
+          .eq('id', data.patient_id)
+          .maybeSingle();
+        if (patient?.user_id) {
+          await supabase.from('notifications').insert({
+            user_id: patient.user_id,
+            type: 'consultation',
+            title: 'Doctor joined your consultation',
+            message: 'A verified doctor is now in your consultation room. Open HealthKiosk NG to continue.',
+            read: false,
+            data: { consultation_id: consultationId },
+          });
+        }
+      } catch {
+        // Non-blocking: claiming the consultation still succeeded
+      }
+    }
   },
 };

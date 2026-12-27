@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, Menu, WifiOff, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -7,6 +7,7 @@ import { HealthKioskMark } from '@/components/TopNav';
 import BottomNav from '@/components/BottomNav';
 import NotificationBell from '@/components/NotificationBell';
 import { cn } from '@/lib/utils';
+import { unlockNotificationAudio } from '@/lib/notificationSound';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -20,6 +21,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => unlockNotificationAudio(), []);
 
   const navConfig = getNavigationForRole(userRole);
   const allLinks = [...navConfig.primaryLinks, ...navConfig.secondaryLinks];

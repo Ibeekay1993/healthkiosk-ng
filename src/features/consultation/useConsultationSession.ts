@@ -12,6 +12,7 @@ import {
   type ConsultationStatus,
 } from "@/services/api/consultation.service";
 import { defaultPaymentRail, type PaymentRailId } from "@/lib/paymentRails";
+import { playNotificationChime, showBrowserNotification } from "@/lib/notificationSound";
 
 export interface UseConsultationSessionOptions {
   requestedConsultationId: string | null;
@@ -77,6 +78,7 @@ export function useConsultationSession({
   const [isSummarizingAi, setIsSummarizingAi] = useState(false);
   const [aiTranscript, setAiTranscript] = useState<AiTranscriptEntry[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const seenMessageIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -99,6 +101,7 @@ export function useConsultationSession({
       if (loaded.patientId) setPatientIdState(loaded.patientId);
       if (loaded.consultationFee !== undefined) setConsultationFee(loaded.consultationFee ?? null);
       if (loaded.doctorInfo) setDoctorInfo(loaded.doctorInfo);
+      seenMessageIdsRef.current = new Set(loaded.messages.map((m) => m.id));
       setMessages(loaded.messages);
     };
 
@@ -214,6 +217,17 @@ export function useConsultationSession({
           }
           if (nextStatus === "in_progress") {
             setStage("live-chat");
+            if (!isDoctorUser) {
+              playNotificationChime("alert");
+              if (document.visibilityState !== "visible") {
+                void showBrowserNotification({
+                  title: "Doctor joined your consultation",
+                  body: "Open HealthKiosk NG to chat with your doctor now.",
+                  url: "/consultation",
+                  tag: `consult-joined-${consultationId}`,
+                });
+              }
+            }
             setMessages((prev) => [
               ...prev,
               {
@@ -256,8 +270,21 @@ export function useConsultationSession({
             created_at?: string | null;
           };
           if (msg.sender_id && msg.sender_id === userId) return;
+          const isNewForSound = !seenMessageIdsRef.current.has(msg.id);
+          seenMessageIdsRef.current.add(msg.id);
           const senderRole =
             msg.sender_type === "doctor" || msg.sender_type === "patient" ? msg.sender_type : "ai";
+          if (isNewForSound) {
+            playNotificationChime("message");
+            if (document.visibilityState !== "visible") {
+              void showBrowserNotification({
+                title: isDoctorUser ? "New patient message" : "New doctor message",
+                body: "Open HealthKiosk NG to view your consultation message.",
+                url: "/consultation",
+                tag: `consult-msg-${consultationId}`,
+              });
+            }
+          }
           setMessages((prev) =>
             prev.some((m) => m.id === msg.id)
               ? prev
@@ -305,6 +332,12 @@ export function useConsultationSession({
               Math.abs(m.timestamp.getTime() - rowTime.getTime()) < 60_000,
           );
           if (matchesOptimistic) continue;
+          const isNewIncoming =
+            !seenMessageIdsRef.current.has(row.id) && row.sender_id !== userId;
+          seenMessageIdsRef.current.add(row.id);
+          if (isNewIncoming) {
+            playNotificationChime("message");
+          }
           additions.push({
             id: row.id,
             text: row.message,
@@ -434,6 +467,7 @@ export function useConsultationSession({
     if (isUuid(consultationId) && userId) {
       const savedId = await ConsultationService.saveMessage(consultationId, userId, localSender, trimmed);
       if (savedId) {
+        seenMessageIdsRef.current.add(savedId);
         setMessages((prev) =>
           prev.map((m) => (m.id === tempId ? { ...m, id: savedId } : m)),
         );
