@@ -58,20 +58,29 @@ const Onboarding: React.FC = () => {
   >({});
 
   useEffect(() => {
-    if (profile) {
+    const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+    const metaFirst = typeof meta.first_name === "string" ? meta.first_name.trim() : "";
+    const metaLast = typeof meta.last_name === "string" ? meta.last_name.trim() : "";
+    const metaPhone = typeof meta.phone === "string" ? meta.phone.trim() : "";
+
+    if (profile || user) {
       setFormData((prev) => ({
         ...prev,
-        first_name: prev.first_name || profile.full_name?.split(" ")[0] || "",
-        last_name: prev.last_name || profile.full_name?.split(" ").slice(1).join(" ") || "",
-        phone: prev.phone || profile.phone || "",
-        address: prev.address || profile.address || "",
-        state: prev.state || profile.state || "",
-        lga: prev.lga || profile.lga || "",
-        date_of_birth: prev.date_of_birth || profile.date_of_birth || "",
-        gender: prev.gender || profile.gender || "",
+        first_name: prev.first_name || profile?.full_name?.split(" ")[0] || metaFirst || "",
+        last_name:
+          prev.last_name ||
+          profile?.full_name?.split(" ").slice(1).join(" ") ||
+          metaLast ||
+          "",
+        phone: prev.phone || profile?.phone || metaPhone || "",
+        address: prev.address || profile?.address || "",
+        state: prev.state || profile?.state || "",
+        lga: prev.lga || profile?.lga || "",
+        date_of_birth: prev.date_of_birth || profile?.date_of_birth || "",
+        gender: prev.gender || profile?.gender || "",
       }));
     }
-  }, [profile]);
+  }, [profile, user]);
 
   const currentLgas = useMemo(
     () => (formData.state ? LGAS_BY_STATE[formData.state] || [] : []),

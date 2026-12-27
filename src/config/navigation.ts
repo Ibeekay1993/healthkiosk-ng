@@ -43,6 +43,8 @@ export interface RoleNavigationConfig {
 }
 
 const SHARED_ACCOUNT_LINKS: NavLinkItem[] = [
+  { label: 'Plans & HMO', path: '/subscription', icon: Shield },
+  { label: 'Price list', path: '/pricing', icon: DollarSign },
   { label: 'Profile', path: '/profile', icon: User },
   { label: 'Mobile app', path: '/download', icon: Download },
 ];
@@ -187,6 +189,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigationConfig> = {
 };
 
 export const PUBLIC_NAV_LINKS: NavLinkItem[] = [
+  { label: 'Price list', path: '/pricing', icon: DollarSign },
   { label: 'Care stations', path: '/find-kiosk', icon: MapPin },
   { label: 'Mobile app', path: '/download', icon: Download },
 ];

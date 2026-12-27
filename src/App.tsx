@@ -26,6 +26,7 @@ const Vitals = lazy(() => import("@/pages/Vitals"));
 const Video = lazy(() => import("@/pages/Video"));
 const PreConsultationForm = lazy(() => import("@/pages/patient/PreConsultationForm"));
 const DownloadApp = lazy(() => import("@/pages/DownloadApp"));
+const PricingCatalog = lazy(() => import("@/pages/PricingCatalog"));
 const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("@/pages/TermsOfService"));
 
@@ -83,6 +84,7 @@ const App: React.FC = () => {
             <Route path="/download" element={<DownloadApp />} />
             <Route path="/install" element={<DownloadApp />} />
             <Route path="/apps" element={<DownloadApp />} />
+            <Route path="/pricing" element={<PricingCatalog />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfService />} />
 

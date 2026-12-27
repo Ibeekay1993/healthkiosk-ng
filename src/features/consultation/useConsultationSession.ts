@@ -387,6 +387,9 @@ export function useConsultationSession({
           ...prev,
           { id: `ai-${Date.now() + 1}`, text: res.text, sender: "ai", timestamp: new Date() },
         ]);
+        if (isUuid(consultationId) && userId && !res.error) {
+          await ConsultationService.saveMessage(consultationId, userId, "ai", res.text);
+        }
         if (res.isReadyForResolution) {
           await handleDoctorHandoff(res.triageSummary || trimmed, res.recommendedSpecialty);
         }

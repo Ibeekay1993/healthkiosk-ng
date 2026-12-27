@@ -54,23 +54,53 @@ export function OnboardingRoleSteps({
   onSelectChange,
   onUpload,
 }: OnboardingRoleStepsProps) {
+  const [editingIdentity, setEditingIdentity] = React.useState(false);
+
   if (step === 1) {
+    const hasPrefilledName = Boolean(formData.first_name?.trim() && formData.last_name?.trim());
+    const hasPrefilledPhone = Boolean(formData.phone?.trim());
+    const showNameInputs = editingIdentity || !hasPrefilledName || Boolean(errors.first_name || errors.last_name);
+    const showPhoneInput = editingIdentity || !hasPrefilledPhone || Boolean(errors.phone);
+
     return (
       <div className="space-y-4">
         <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
           <User size={16} strokeWidth={1.5} className="text-[#465A63]" /> Identity &amp; location
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="First name" error={errors.first_name}>
-            <input name="first_name" value={formData.first_name || ""} onChange={onChange} className={fieldClass(!!errors.first_name)} />
+        {!editingIdentity && (hasPrefilledName || hasPrefilledPhone) && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3.5 py-2.5 text-sm">
+            <div className="min-w-0 truncate text-[#0C1A21]">
+              <span className="font-medium">
+                {[formData.first_name, formData.last_name].filter(Boolean).join(" ")}
+              </span>
+              {hasPrefilledPhone && (
+                <span className="text-[#465A63]"> · {formData.phone}</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditingIdentity(true)}
+              className="shrink-0 font-medium text-[#0B5F73] hover:underline"
+            >
+              Edit
+            </button>
+          </div>
+        )}
+        {showNameInputs && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="First name" error={errors.first_name}>
+              <input name="first_name" value={formData.first_name || ""} onChange={onChange} className={fieldClass(!!errors.first_name)} />
+            </FormField>
+            <FormField label="Last name" error={errors.last_name}>
+              <input name="last_name" value={formData.last_name || ""} onChange={onChange} className={fieldClass(!!errors.last_name)} />
+            </FormField>
+          </div>
+        )}
+        {showPhoneInput && (
+          <FormField label="Phone number" error={errors.phone}>
+            <input name="phone" placeholder="08012345678" value={formData.phone || ""} onChange={onChange} className={fieldClass(!!errors.phone)} />
           </FormField>
-          <FormField label="Last name" error={errors.last_name}>
-            <input name="last_name" value={formData.last_name || ""} onChange={onChange} className={fieldClass(!!errors.last_name)} />
-          </FormField>
-        </div>
-        <FormField label="Phone number" error={errors.phone}>
-          <input name="phone" placeholder="08012345678" value={formData.phone || ""} onChange={onChange} className={fieldClass(!!errors.phone)} />
-        </FormField>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField label="State" error={errors.state}>
             <CustomSelect options={NIGERIAN_STATES.map((s) => ({ value: s, label: s }))} value={formData.state || ""} onChange={(val) => onSelectChange("state", val)} error={!!errors.state} />

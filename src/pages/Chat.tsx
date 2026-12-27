@@ -1,39 +1,48 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Message } from '@/types';
 import type { PreConsultationSubmission } from '@/types/domain';
 import { getHealthConsultation } from '@/services/geminiService';
+import { ConsultationService, isUuid } from '@/services/api/consultation.service';
+import { defaultPaymentRail } from '@/lib/paymentRails';
 import { Button } from '@/components/ui/button';
-import {
-  User, Bot, Send, Phone
-} from 'lucide-react';
+import { User, Bot, Send, Phone, RotateCcw } from 'lucide-react';
 import ConsultationModal from '@/components/ConsultationModal';
 import { useToast } from '@/hooks/use-toast';
+
+const WELCOME_MESSAGE: Message = {
+  id: 'welcome',
+  role: 'model',
+  content:
+    "Hello! I'm your HealthKiosk AI Assistant. I can help with symptoms, home remedies, OTC medication guidance, and connect you to a doctor when needed. How are you feeling today?",
+  timestamp: new Date(),
+};
 
 const doctorIntentPhrases = [
   "speak to a doctor", "talk to a doctor", "real doctor", "human doctor",
   "connect me to doctor", "i need a doctor", "doctor now", "see a doctor",
-  "call a doctor", "i don't want ai", "connect me to a real"
+  "call a doctor", "i don't want ai", "connect me to a real",
 ];
 
 const redFlagKeywords = [
   "worst headache", "sudden severe", "neck stiffness", "blurred vision",
   "fainting", "seizure", "chest pain", "loss of consciousness",
-  "can't breathe", "coughing blood", "severe bleeding"
+  "can't breathe", "coughing blood", "severe bleeding",
 ];
 
 const ChatPage: React.FC = () => {
   const { user, profile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [escalated, setEscalated] = useState(false);
-  const [escalatedConsultationId, setEscalatedConsultationId] = useState<string | null>(null);
+  const [patientId, setPatientId] = useState<string | null>(null);
+  const [consultationId, setConsultationId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [prefilledData, setPrefilledData] = useState({ primaryComplaint: '', symptoms: '' });
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -44,33 +53,136 @@ const ChatPage: React.FC = () => {
 
   useEffect(() => {
     if (authLoading || !user?.id) return;
-    setMessages([{
-      id: '1', role: 'model',
-      content: "Hello! I'm your HealthKiosk AI Assistant. I can help with symptoms, home remedies, OTC medication guidance, and connect you to a doctor when needed. How are you feeling today?",
-      timestamp: new Date()
-    }]);
-    setLoading(false);
-  }, [user?.id, authLoading]);
+    let active = true;
+
+    const loadActiveThread = async () => {
+      setLoading(true);
+      try {
+        const resolvedPatientId = await ConsultationService.resolveOrCreatePatientId(
+          user.id,
+          profile?.full_name || user.email?.split('@')[0] || 'Patient',
+        );
+        if (!active) return;
+        setPatientId(resolvedPatientId);
+
+        if (resolvedPatientId) {
+          const { data: latestConsult } = await supabase
+            .from('consultations')
+            .select('id, status')
+            .eq('patient_id', resolvedPatientId)
+            .in('status', ['pending', 'awaiting_doctor', 'in_progress'])
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (!active) return;
+
+          if (latestConsult?.id) {
+            setConsultationId(latestConsult.id);
+            if (latestConsult.status === 'awaiting_doctor' || latestConsult.status === 'in_progress') {
+              setEscalated(true);
+            }
+
+            const { data: savedRows } = await supabase
+              .from('chat_messages')
+              .select('id, sender_type, message, created_at')
+              .eq('consultation_id', latestConsult.id)
+              .order('created_at', { ascending: true })
+              .limit(100);
+
+            if (!active) return;
+
+            if (savedRows && savedRows.length > 0) {
+              const hydrated: Message[] = savedRows.map((row) => ({
+                id: row.id,
+                role: row.sender_type === 'patient' ? 'user' : 'model',
+                content: row.message,
+                timestamp: row.created_at ? new Date(row.created_at) : new Date(),
+              }));
+              setMessages([WELCOME_MESSAGE, ...hydrated]);
+              return;
+            }
+          }
+        }
+        setMessages([WELCOME_MESSAGE]);
+      } catch (err) {
+        console.warn('Could not restore triage chat:', err);
+        setMessages([WELCOME_MESSAGE]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadActiveThread();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.email, profile?.full_name, authLoading]);
+
+  const ensureConsultationId = useCallback(async (): Promise<string | null> => {
+    if (isUuid(consultationId)) return consultationId;
+    if (!user?.id) return null;
+
+    let resolvedPatientId = patientId;
+    if (!resolvedPatientId) {
+      resolvedPatientId = await ConsultationService.resolveOrCreatePatientId(
+        user.id,
+        profile?.full_name || user.email?.split('@')[0] || 'Patient',
+      );
+      setPatientId(resolvedPatientId);
+    }
+    if (!resolvedPatientId) return null;
+
+    const created = await ConsultationService.createPendingConsultation({
+      patientId: resolvedPatientId,
+      symptoms: null,
+      paymentMethod: defaultPaymentRail,
+    });
+
+    if (created?.id) {
+      setConsultationId(created.id);
+      return created.id;
+    }
+    return null;
+  }, [consultationId, patientId, user?.id, user?.email, profile?.full_name]);
+
+  const handleStartNewChat = async () => {
+    if (!user?.id || !patientId) {
+      setMessages([WELCOME_MESSAGE]);
+      setConsultationId(null);
+      setEscalated(false);
+      return;
+    }
+    setIsSending(true);
+    try {
+      const created = await ConsultationService.createPendingConsultation({
+        patientId,
+        symptoms: null,
+        paymentMethod: defaultPaymentRail,
+      });
+      setConsultationId(created?.id || null);
+      setEscalated(false);
+      setMessages([WELCOME_MESSAGE]);
+      toast({ title: 'New session started', description: 'Your previous chat remains in Health records.' });
+    } catch {
+      toast({ title: 'Could not reset chat', variant: 'destructive' });
+    } finally {
+      setIsSending(false);
+    }
+  };
 
   const extractSymptomsFromChat = () => {
-    const userMessages = messages.filter(m => m.role === 'user').map(m => m.content);
+    const userMessages = messages.filter((m) => m.role === 'user').map((m) => m.content);
     if (userMessages.length === 0) return { primaryComplaint: '', symptoms: '' };
-
-    const lastUserMessage = userMessages[userMessages.length - 1];
-    const fullTranscript = userMessages.join('\n');
     return {
-        primaryComplaint: lastUserMessage.substring(0, 100),
-        symptoms: fullTranscript,
+      primaryComplaint: userMessages[userMessages.length - 1].substring(0, 100),
+      symptoms: userMessages.join('\n'),
     };
   };
 
-  const escalateToDoctor = async (type = "direct_request") => {
+  const escalateToDoctor = async () => {
     if (!user?.id) return;
-
-    if (type === "ai_suggested" || type === "direct_request") {
-        const data = extractSymptomsFromChat();
-        setPrefilledData(data);
-    }
+    setPrefilledData(extractSymptomsFromChat());
     setIsModalOpen(true);
   };
 
@@ -80,69 +192,44 @@ const ChatPage: React.FC = () => {
     setIsModalOpen(false);
 
     try {
-      let { data: patientData } = await supabase
-        .from('patients')
-        .select('id')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (!patientData) {
-        const { data: newPatient } = await supabase
-          .from('patients')
-          .insert({
-            user_id: user.id,
-            full_name: profile?.full_name || user.email?.split('@')[0] || 'Patient',
-          })
-          .select('id')
-          .maybeSingle();
-        patientData = newPatient;
-      }
-
-      if (patientData) {
-        const { data: existing } = await supabase
+      const activeCid = await ensureConsultationId();
+      if (activeCid) {
+        const { error: updateError } = await supabase
           .from('consultations')
-          .select('id')
-          .eq('patient_id', patientData.id)
-          .in('status', ['awaiting_doctor', 'in_progress'])
-          .maybeSingle();
-
-        if (existing) {
-          setEscalatedConsultationId(existing.id);
-        } else {
-          const { data: inserted, error: insertError } = await supabase
-            .from('consultations')
-            .insert({
-              patient_id: patientData.id,
-              status: 'awaiting_doctor',
-              symptoms: formData.symptoms || formData.primaryComplaint,
-              self_reported_info: formData,
-              ai_handoff_reason: 'direct_request',
-              chat_transcript: messages.map(m => ({ role: m.role, content: m.content })),
-              payment_method: formData.paymentMethod || 'monnify_transfer',
-              payment_status: 'held',
-            })
-            .select('id')
-            .maybeSingle();
-
-          if (insertError) throw insertError;
-          if (inserted?.id) {
-            setEscalatedConsultationId(inserted.id);
-          }
-        }
+          .update({
+            status: 'awaiting_doctor',
+            symptoms: formData.symptoms || formData.primaryComplaint,
+            self_reported_info: formData,
+            ai_handoff_reason: 'direct_request',
+            chat_transcript: messages
+              .filter((m) => m.id !== 'welcome')
+              .map((m) => ({ role: m.role, content: m.content })),
+            payment_method: formData.paymentMethod || 'monnify_transfer',
+            payment_status: 'held',
+          })
+          .eq('id', activeCid);
+        if (updateError) throw updateError;
       }
 
-      const escalationMsg: Message = {
-        id: Date.now().toString(), role: 'model',
-        content: "I'm connecting you to a licensed doctor now. Your chat history and symptoms have been shared with them. Open the live consultation room whenever you are ready.",
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, escalationMsg]);
-      setEscalated(true);
-      toast({ title: 'Doctor Queue Updated', description: 'You have been added to the consultation queue.' });
+      const confirmationText =
+        "I'm connecting you to a licensed doctor now. Your chat history and symptoms have been shared with them. Open the live consultation room whenever you are ready.";
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now().toString(), role: 'model', content: confirmationText, timestamp: new Date() },
+      ]);
+      if (activeCid) {
+        await ConsultationService.saveMessage(activeCid, user.id, 'ai', confirmationText);
+      }
 
+      setEscalated(true);
+      toast({ title: 'Doctor queue updated', description: 'You have been added to the consultation queue.' });
     } catch (error) {
-      console.error("Escalation error:", error);
-      toast({ title: 'Error', description: 'Could not connect you to a doctor. Please try again.', variant: 'destructive' });
+      console.error('Escalation error:', error);
+      toast({
+        title: 'Error',
+        description: 'Could not connect you to a doctor. Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setIsSending(false);
     }
@@ -153,40 +240,81 @@ const ChatPage: React.FC = () => {
     if (!messageText || isSending || escalated) return;
 
     const userMessage: Message = {
-      id: Date.now().toString(), role: 'user',
-      content: messageText, timestamp: new Date(),
-      senderName: profile?.full_name ?? 'You'
+      id: Date.now().toString(),
+      role: 'user',
+      content: messageText,
+      timestamp: new Date(),
+      senderName: profile?.full_name ?? 'You',
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    const nextHistory = [...messages, userMessage];
+    setMessages(nextHistory);
     setInput('');
 
-    const wantsDoctor = doctorIntentPhrases.some(p => messageText.toLowerCase().includes(p));
-    if (wantsDoctor) { await escalateToDoctor("direct_request"); return; }
+    const activeCidPromise = ensureConsultationId();
 
-    const hasRedFlag = redFlagKeywords.some(k => messageText.toLowerCase().includes(k));
-    if (hasRedFlag) { await escalateToDoctor("emergency"); return; }
+    const wantsDoctor = doctorIntentPhrases.some((p) => messageText.toLowerCase().includes(p));
+    if (wantsDoctor) {
+      const cid = await activeCidPromise;
+      if (cid && user?.id) {
+        await ConsultationService.saveMessage(cid, user.id, 'patient', messageText);
+      }
+      await escalateToDoctor();
+      return;
+    }
+
+    const hasRedFlag = redFlagKeywords.some((k) => messageText.toLowerCase().includes(k));
+    if (hasRedFlag) {
+      const cid = await activeCidPromise;
+      if (cid && user?.id) {
+        await ConsultationService.saveMessage(cid, user.id, 'patient', messageText);
+      }
+      await escalateToDoctor();
+      return;
+    }
 
     setIsSending(true);
     try {
-      const result = await getHealthConsultation([...messages, userMessage], []);
+      const [cid, result] = await Promise.all([
+        activeCidPromise,
+        getHealthConsultation(
+          nextHistory.filter((m) => m.id !== 'welcome'),
+          [],
+        ),
+      ]);
+
       const aiMessage: Message = {
-        id: (Date.now() + 1).toString(), role: 'model',
-        content: result.text, timestamp: new Date()
+        id: (Date.now() + 1).toString(),
+        role: 'model',
+        content: result.text,
+        timestamp: new Date(),
       };
-      setMessages(prev => [...prev, aiMessage]);
+      setMessages((prev) => [...prev, aiMessage]);
+
+      if (cid && user?.id) {
+        await ConsultationService.saveMessage(cid, user.id, 'patient', messageText);
+        if (!result.error) {
+          await ConsultationService.saveMessage(cid, user.id, 'ai', result.text);
+        }
+      }
 
       if (result.isReadyForResolution) {
-        await escalateToDoctor("ai_suggested");
+        await escalateToDoctor();
       }
     } catch (error) {
-      console.error("Error:", error);
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(), role: 'model',
-        content: "I'm having trouble connecting. Please try again.", timestamp: new Date()
-      }]);
+      console.error('Error:', error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          role: 'model',
+          content: "I'm having trouble connecting. Please try again.",
+          timestamp: new Date(),
+        },
+      ]);
+    } finally {
+      setIsSending(false);
     }
-    setIsSending(false);
   };
 
   if (authLoading || loading) {
@@ -212,24 +340,38 @@ const ChatPage: React.FC = () => {
         prefilledData={prefilledData}
       />
       <div className="flex h-[calc(100dvh-10rem)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="flex items-center justify-between border-b border-border bg-white px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-white px-4 py-3 sm:px-5">
           <div>
             <h1 className="text-base font-medium text-foreground">AI symptom check</h1>
             <p className="text-xs text-muted-foreground">
-              Describe symptoms first, then escalate to a verified doctor when ready.
+              Saved to your health record so refreshing never clears your chat.
             </p>
           </div>
-          {!escalated && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => escalateToDoctor("direct_request")}
-              className="shrink-0"
-            >
-              <Phone size={14} className="mr-1.5" strokeWidth={1.6} />
-              Request doctor
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {messages.length > 1 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void handleStartNewChat()}
+                disabled={isSending}
+                className="shrink-0 text-[#465A63]"
+              >
+                <RotateCcw size={14} className="mr-1.5" strokeWidth={1.6} />
+                New chat
+              </Button>
+            )}
+            {!escalated && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void escalateToDoctor()}
+                className="shrink-0"
+              >
+                <Phone size={14} className="mr-1.5" strokeWidth={1.6} />
+                Request doctor
+              </Button>
+            )}
+          </div>
         </div>
 
         <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto bg-background/60 p-5">
@@ -277,7 +419,7 @@ const ChatPage: React.FC = () => {
                 size="sm"
                 onClick={() =>
                   navigate('/consultation', {
-                    state: escalatedConsultationId ? { consultationId: escalatedConsultationId } : undefined,
+                    state: consultationId ? { consultationId } : undefined,
                   })
                 }
               >
@@ -294,13 +436,13 @@ const ChatPage: React.FC = () => {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+              onKeyDown={(e) => e.key === 'Enter' && void handleSend()}
               placeholder="Describe your symptoms or duration"
               className="h-10 w-full rounded-lg border border-input bg-background px-3.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/20 placeholder:text-muted-foreground"
             />
             <Button
               type="button"
-              onClick={handleSend}
+              onClick={() => void handleSend()}
               disabled={isSending || !input.trim()}
               size="icon"
               aria-label="Send symptom description"

@@ -206,7 +206,7 @@ export const ConsultationService = {
   async saveMessage(
     consultationId: string,
     senderId: string,
-    senderType: 'patient' | 'doctor',
+    senderType: 'patient' | 'doctor' | 'ai',
     message: string,
   ): Promise<void> {
     await supabase.from('chat_messages').insert({
