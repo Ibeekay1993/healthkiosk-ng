@@ -21,6 +21,8 @@ import { Input } from "@/components/ui/input";
 import { AppSpinner } from "@/components/ui/AppSpinner";
 import { HealthKioskMark } from "@/components/TopNav";
 
+type AccountTrack = "care" | "service";
+
 interface RoleOption {
   value: UserRole;
   label: string;
@@ -74,33 +76,73 @@ const Register: React.FC = () => {
   const { register } = useAuth();
   const location = useLocation();
 
+  const initialRoleRaw = location.state?.role;
+  const resolvedInitialRole: UserRole =
+    typeof initialRoleRaw === "string" && isSelfRegistrableRole(initialRoleRaw)
+      ? initialRoleRaw
+      : "Patient";
+
   const [step, setStep] = useState<1 | 2>(1);
+  const [track, setTrack] = useState<AccountTrack>(
+    resolvedInitialRole === "Patient" ? "care" : "service",
+  );
+  const [role, setRole] = useState<UserRole>(resolvedInitialRole);
+  const [providerRole, setProviderRole] = useState<UserRole | null>(
+    resolvedInitialRole === "Patient" ? null : resolvedInitialRole,
+  );
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-
-  const initialRole = location.state?.role;
-  const [role, setRole] = useState<UserRole>(
-    typeof initialRole === "string" && isSelfRegistrableRole(initialRole) ? initialRole : "Patient",
-  );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof location.state?.role === "string" && isSelfRegistrableRole(location.state.role)) {
-      setRole(location.state.role);
+    const incoming = location.state?.role;
+    if (typeof incoming === "string" && isSelfRegistrableRole(incoming)) {
+      if (incoming === "Patient") {
+        setTrack("care");
+        setRole("Patient");
+      } else {
+        setTrack("service");
+        setProviderRole(incoming);
+        setRole(incoming);
+      }
     }
   }, [location.state]);
 
-  const selectedRoleOption = ALL_ROLES.find((item) => item.value === role) || PATIENT_ROLE;
+  const handleSelectTrack = (nextTrack: AccountTrack) => {
+    setError(null);
+    setTrack(nextTrack);
+    if (nextTrack === "care") {
+      setRole("Patient");
+    } else if (providerRole) {
+      setRole(providerRole);
+    }
+  };
+
+  const handleSelectProviderRole = (nextRole: UserRole) => {
+    setError(null);
+    setProviderRole(nextRole);
+    setRole(nextRole);
+  };
+
+  const activeRole: UserRole | null = track === "care" ? "Patient" : providerRole;
+  const selectedRoleOption = activeRole
+    ? ALL_ROLES.find((item) => item.value === activeRole) || PATIENT_ROLE
+    : null;
 
   const handleNextStep = () => {
+    if (!activeRole) {
+      setError("Choose a service role to continue.");
+      return;
+    }
     if (!firstName.trim() || !lastName.trim()) {
       setError("Enter both your first name and last name to continue.");
       return;
     }
+    setRole(activeRole);
     setError(null);
     setStep(2);
   };
@@ -124,8 +166,6 @@ const Register: React.FC = () => {
     }
   };
 
-  const patientSelected = role === "Patient";
-
   return (
     <div className="flex min-h-dvh w-full items-center justify-center bg-[#E6F0F2] px-4 py-4 text-[#263840]">
       <div className="w-full max-w-[500px] space-y-4 rounded-2xl border border-[#B7CCD3] bg-white p-5 shadow-[0_8px_24px_rgba(12,26,33,0.10)] sm:p-6">
@@ -144,43 +184,63 @@ const Register: React.FC = () => {
             Create an account
           </h1>
           <p className="text-sm text-[#465A63]">
-            {step === 1 ? "Choose your role and enter your name." : "Enter your email and password."}
+            {step === 1 ? "Select an option to get started." : "Enter your email and password."}
           </p>
         </div>
 
-        <form className="space-y-3.5" onSubmit={handleSubmit}>
+        <form className="space-y-4" onSubmit={handleSubmit}>
           {step === 1 ? (
             <>
-              <div className="space-y-2.5">
-                <div className="space-y-1.5">
-                  <span className="block text-sm font-medium text-[#0C1A21]">I need care</span>
-                  <button
-                    type="button"
-                    aria-pressed={patientSelected}
-                    onClick={() => setRole("Patient")}
-                    className={`flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm transition-clinical ${
-                      patientSelected
-                        ? "border-[#0B5F73] bg-[#0B5F73] font-medium text-white shadow-xs"
-                        : "border-[#6F8A94] bg-white font-medium text-[#263840] hover:border-[#0B5F73] hover:text-[#0C1A21]"
-                    }`}
-                  >
-                    <PATIENT_ROLE.icon size={16} strokeWidth={1.6} />
-                    <span>{PATIENT_ROLE.label}</span>
-                  </button>
-                </div>
+              {/* Segmented track switcher: shows either Patient OR Service roles, never both */}
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#B7CCD3] bg-[#F4F8F9] p-1">
+                <button
+                  type="button"
+                  aria-pressed={track === "care"}
+                  onClick={() => handleSelectTrack("care")}
+                  className={`flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-clinical ${
+                    track === "care"
+                      ? "bg-[#0B5F73] text-white shadow-xs"
+                      : "text-[#263840] hover:text-[#0C1A21]"
+                  }`}
+                >
+                  <User size={16} strokeWidth={1.6} />
+                  <span>I need care</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={track === "service"}
+                  onClick={() => handleSelectTrack("service")}
+                  className={`flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-clinical ${
+                    track === "service"
+                      ? "bg-[#0B5F73] text-white shadow-xs"
+                      : "text-[#263840] hover:text-[#0C1A21]"
+                  }`}
+                >
+                  <Stethoscope size={16} strokeWidth={1.6} />
+                  <span>I provide a service</span>
+                </button>
+              </div>
 
-                <div className="space-y-1.5">
-                  <span className="block text-sm font-medium text-[#0C1A21]">I provide a service</span>
+              {track === "care" ? (
+                <div className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3.5 py-2.5 text-sm text-[#0C1A21]">
+                  <span className="font-medium">Patient account</span>
+                  <span className="text-[#465A63]"> — {PATIENT_ROLE.description}</span>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <span className="block text-sm font-medium text-[#0C1A21]">
+                    Select your service role
+                  </span>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {PROVIDER_ROLES.map((opt) => {
-                      const selected = role === opt.value;
+                      const selected = providerRole === opt.value;
                       return (
                         <button
                           key={opt.value}
                           type="button"
                           aria-pressed={selected}
-                          onClick={() => setRole(opt.value)}
-                          className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs sm:text-sm transition-clinical ${
+                          onClick={() => handleSelectProviderRole(opt.value)}
+                          className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs sm:text-sm transition-clinical ${
                             selected
                               ? "border-[#0B5F73] bg-[#0B5F73] font-medium text-white shadow-xs"
                               : "border-[#6F8A94] bg-white font-medium text-[#263840] hover:border-[#0B5F73] hover:text-[#0C1A21]"
@@ -192,74 +252,83 @@ const Register: React.FC = () => {
                       );
                     })}
                   </div>
-                </div>
-
-                <p className="text-xs font-medium text-[#465A63]">
-                  {selectedRoleOption.label}: {selectedRoleOption.description}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1">
-                  <label htmlFor="reg-first" className="block text-sm font-medium text-[#0C1A21]">
-                    First name
-                  </label>
-                  <Input
-                    id="reg-first"
-                    name="given-name"
-                    type="text"
-                    autoComplete="given-name"
-                    value={firstName}
-                    onChange={(e) => {
-                      setFirstName(e.target.value);
-                      if (error) setError(null);
-                    }}
-                    className="h-10 rounded-lg text-sm"
-                    required
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="reg-last" className="block text-sm font-medium text-[#0C1A21]">
-                    Last name
-                  </label>
-                  <Input
-                    id="reg-last"
-                    name="family-name"
-                    type="text"
-                    autoComplete="family-name"
-                    value={lastName}
-                    onChange={(e) => {
-                      setLastName(e.target.value);
-                      if (error) setError(null);
-                    }}
-                    className="h-10 rounded-lg text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-[#B7CCD3] border-l-2 border-l-[#B42318] bg-[#F4F8F9] p-3 text-sm text-[#0C1A21]">
-                  <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-[#465A63]" />
-                  <span>{error}</span>
+                  {selectedRoleOption && (
+                    <p className="text-xs font-medium text-[#465A63]">
+                      {selectedRoleOption.label}: {selectedRoleOption.description}
+                    </p>
+                  )}
                 </div>
               )}
 
-              <Button
-                type="button"
-                onClick={handleNextStep}
-                className="h-10 w-full rounded-lg bg-[#0B5F73] text-sm font-medium text-white hover:bg-[#094e5e]"
-              >
-                Next
-                <ArrowRight className="ml-2 h-4 w-4" strokeWidth={1.6} />
-              </Button>
+              {activeRole && (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label htmlFor="reg-first" className="block text-sm font-medium text-[#0C1A21]">
+                        First name
+                      </label>
+                      <Input
+                        id="reg-first"
+                        name="given-name"
+                        type="text"
+                        autoComplete="given-name"
+                        value={firstName}
+                        onChange={(e) => {
+                          setFirstName(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        className="h-10 rounded-lg text-sm"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="reg-last" className="block text-sm font-medium text-[#0C1A21]">
+                        Last name
+                      </label>
+                      <Input
+                        id="reg-last"
+                        name="family-name"
+                        type="text"
+                        autoComplete="family-name"
+                        value={lastName}
+                        onChange={(e) => {
+                          setLastName(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        className="h-10 rounded-lg text-sm"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {error && (
+                    <div className="flex items-start gap-2.5 rounded-lg border border-[#B7CCD3] border-l-2 border-l-[#B42318] bg-[#F4F8F9] p-3 text-sm text-[#0C1A21]">
+                      <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-[#465A63]" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  <Button
+                    type="button"
+                    onClick={handleNextStep}
+                    className="h-10 w-full rounded-lg bg-[#0B5F73] text-sm font-medium text-white hover:bg-[#094e5e]"
+                  >
+                    Next
+                    <ArrowRight className="ml-2 h-4 w-4" strokeWidth={1.6} />
+                  </Button>
+                </>
+              )}
             </>
           ) : (
             <>
               <div className="flex items-center justify-between rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-2 text-sm">
                 <div className="flex items-center gap-2 font-medium text-[#0C1A21]">
-                  <selectedRoleOption.icon size={15} strokeWidth={1.6} className="text-[#0B5F73]" />
-                  <span>{firstName.trim()} {lastName.trim()} · {selectedRoleOption.label}</span>
+                  {selectedRoleOption && (
+                    <selectedRoleOption.icon size={15} strokeWidth={1.6} className="text-[#0B5F73]" />
+                  )}
+                  <span>
+                    {firstName.trim()} {lastName.trim()} · {selectedRoleOption?.label || role}
+                  </span>
                 </div>
                 <button
                   type="button"
