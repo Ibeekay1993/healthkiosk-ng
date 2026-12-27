@@ -69,7 +69,9 @@ export const AdminService = {
       .from('profiles')
       .select(`${baseColumns}, verification_documents`)
       .eq('onboarding_completed', true)
-      .not('role', 'eq', 'Patient');
+      .not('role', 'eq', 'Patient')
+      .order('created_at', { ascending: false })
+      .limit(200);
 
     if (withDocs.error) {
       docsSupported = false;
@@ -77,7 +79,9 @@ export const AdminService = {
         .from('profiles')
         .select(baseColumns)
         .eq('onboarding_completed', true)
-        .not('role', 'eq', 'Patient');
+        .not('role', 'eq', 'Patient')
+        .order('created_at', { ascending: false })
+        .limit(200);
       if (fallback.error) throw fallback.error;
       profileRows = fallback.data;
     } else {
@@ -176,7 +180,8 @@ export const AdminService = {
     const { data, error } = await supabase
       .from('profiles')
       .select('id, full_name, email, role, status, onboarding_completed, created_at')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(250);
 
     if (error) throw error;
     return ((data || []) as ManagedUserProfile[]).filter((u) => u.id !== excludeUserId);

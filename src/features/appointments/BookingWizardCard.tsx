@@ -4,13 +4,13 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronLeft,
-  Loader2,
   Search,
   Stethoscope,
   User,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import {
   APPOINTMENT_TIME_SLOTS,
@@ -108,7 +108,7 @@ export function BookingWizardCard({
                   className="h-20 w-full rounded-lg border border-input bg-white p-3 text-sm outline-none focus:border-primary"
                 />
                 <Button size="sm" onClick={onRunAiRecommend} disabled={isAiLoading}>
-                  {isAiLoading ? <Loader2 size={14} className="animate-spin" /> : "Suggest specialty"}
+                  {isAiLoading ? <AppSpinner /> : "Suggest specialty"}
                 </Button>
                 {aiRecommendation && (
                   <p className="flex items-center gap-1.5 text-xs font-medium text-[#0C1A21]">
@@ -286,7 +286,7 @@ export function BookingWizardCard({
                 <ChevronLeft size={16} strokeWidth={1.5} className="mr-1.5" /> Back
               </Button>
               <Button onClick={onConfirmBook} disabled={isBooking} className="h-10 flex-[2]">
-                {isBooking ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm booking"}
+                {isBooking ? <AppSpinner /> : "Confirm booking"}
               </Button>
             </div>
           </div>

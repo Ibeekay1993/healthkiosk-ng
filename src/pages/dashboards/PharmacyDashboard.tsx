@@ -17,7 +17,6 @@ import {
   ArrowRight,
   ClipboardList,
   FileText,
-  Loader2,
   MapPin,
   PackageCheck,
   Phone,
@@ -25,6 +24,7 @@ import {
   ShoppingCart,
   Wallet,
 } from 'lucide-react';
+import { AppSpinner, PageLoader } from '@/components/ui/AppSpinner';
 
 interface PharmacyOrderItem {
   id: string;
@@ -88,11 +88,7 @@ const PharmacyDashboard: React.FC = () => {
   };
 
   if (authLoading || (queryLoading && !dashboardData) || !profile) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-[#0B5F73]" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -232,7 +228,7 @@ const PharmacyDashboard: React.FC = () => {
                         )}
                         <Button size="sm" onClick={() => void handleDispense(order)} disabled={!verified || isBusy}>
                           {isBusy ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <AppSpinner />
                           ) : (
                             <>
                               Confirm dispense

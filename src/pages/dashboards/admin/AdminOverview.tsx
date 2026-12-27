@@ -4,7 +4,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAdminOverviewData } from '@/hooks/use-healthkiosk-data';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, CheckCircle, Clock, DollarSign, Loader2, MapPin, Users } from 'lucide-react';
+import { ArrowRight, CheckCircle, Clock, DollarSign, MapPin, Users } from 'lucide-react';
+import { AppSpinner, PageLoader } from '@/components/ui/AppSpinner';
 import { PageHeader } from '@/components/clinical/PageHeader';
 import { MetricTile } from '@/components/clinical/MetricTile';
 import { StatusBadge } from '@/components/clinical/StatusBadge';
@@ -37,11 +38,7 @@ const AdminOverview: React.FC = () => {
   const totalGrowth = growthItems.reduce((a, c) => a + c.count, 0);
 
   if (authLoading || !profile) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -82,8 +79,8 @@ const AdminOverview: React.FC = () => {
           </CardHeader>
           <CardContent className="p-0">
             {loading ? (
-              <div className="flex justify-center py-10">
-                <Loader2 className="animate-spin text-muted-foreground" size={22} />
+              <div className="flex justify-center py-10 text-[#0B5F73]">
+                <AppSpinner size="md" />
               </div>
             ) : recentPending.length === 0 ? (
               <div className="p-5">

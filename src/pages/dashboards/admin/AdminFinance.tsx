@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowDownRight, ArrowUpRight, DollarSign, Loader2, TrendingUp } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, DollarSign, TrendingUp } from 'lucide-react';
+import { PageLoader } from '@/components/ui/AppSpinner';
 import { PageHeader } from '@/components/clinical/PageHeader';
 import { MetricTile } from '@/components/clinical/MetricTile';
 import { StatusBadge } from '@/components/clinical/StatusBadge';
@@ -50,11 +51,7 @@ const AdminFinance: React.FC = () => {
   const fmt = (n: number) => `NGN ${n.toLocaleString()}`;
 
   if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

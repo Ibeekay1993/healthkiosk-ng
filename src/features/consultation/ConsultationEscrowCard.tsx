@@ -2,7 +2,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PaymentRailSelector } from "@/components/clinical/PaymentRailSelector";
 import { getPaymentRailLabel, type PaymentRailId } from "@/lib/paymentRails";
-import { Banknote, Loader2, ShieldCheck } from "lucide-react";
+import { Banknote, ShieldCheck } from "lucide-react";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 
 interface ConsultationEscrowCardProps {
   consultationFee: number | null;
@@ -49,7 +50,7 @@ export function ConsultationEscrowCard({
           />
           <Button onClick={onConfirmDone} disabled={isConfirmingDone} className="h-10 w-full">
             {isConfirmingDone ? (
-              <Loader2 size={16} className="animate-spin" />
+              <AppSpinner />
             ) : (
               <>
                 <Banknote size={16} strokeWidth={1.5} className="mr-2" /> Confirm done &amp; release payment

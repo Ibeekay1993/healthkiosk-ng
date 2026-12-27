@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Building2, Loader2, MapPin, Phone, Search } from "lucide-react";
+import { Building2, MapPin, Phone, Search } from "lucide-react";
+import { PageLoader } from "@/components/ui/AppSpinner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,10 @@ const FindKiosk: React.FC = () => {
       try {
         const { data, error } = await supabase
           .from("kiosk_partners")
-          .select("id, business_name, location, phone, verified");
+          .select("id, business_name, location, phone, verified")
+          .order("verified", { ascending: false })
+          .order("business_name", { ascending: true })
+          .limit(100);
 
         if (error) throw error;
 
@@ -68,7 +72,7 @@ const FindKiosk: React.FC = () => {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Health kiosk directory"
-        description="Locate neighborhood stations for biometric vitals capture and guided doctor consults."
+        description="Locate neighbourhood stations for biometric vitals capture and guided doctor consults."
       />
 
       {(!loading && kiosks.length > 0) && (
@@ -84,14 +88,12 @@ const FindKiosk: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <PageLoader />
       ) : kiosks.length === 0 ? (
         <EmptyState
           icon={MapPin}
           title="Kiosk locations coming soon"
-          description="Neighborhood stations are being onboarded across Nigeria. Start a virtual doctor consultation anytime."
+          description="Neighbourhood stations are being onboarded across Nigeria. Start a virtual doctor consultation anytime."
           actionLabel="Start virtual consult"
           onAction={() => navigate("/consultation")}
         />

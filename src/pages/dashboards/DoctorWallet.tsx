@@ -8,9 +8,9 @@ import {
   CheckCircle2,
   Clock,
   Landmark,
-  Loader2,
   Wallet,
 } from 'lucide-react';
+import { AppSpinner, PageLoader } from '@/components/ui/AppSpinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -111,11 +111,7 @@ const DoctorWallet: React.FC = () => {
   };
 
   if (authLoading || loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -213,7 +209,7 @@ const DoctorWallet: React.FC = () => {
                 className="h-10 w-full"
               >
                 {isTransferring ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <AppSpinner className="mr-2" />
                 ) : (
                   'Initiate bank transfer'
                 )}

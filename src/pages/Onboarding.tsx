@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { PageLoader } from "@/components/ui/AppSpinner";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
@@ -195,11 +195,7 @@ const Onboarding: React.FC = () => {
   };
 
   if (loading || !userRole || userRole === "Admin") {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   const totalSteps = getTotalSteps(userRole);

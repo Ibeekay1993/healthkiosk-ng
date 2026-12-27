@@ -21,7 +21,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { AlertCircle, Loader2, MoreHorizontal, Search, ShieldCheck, ShieldOff } from 'lucide-react';
+import { AlertCircle, MoreHorizontal, Search, ShieldCheck, ShieldOff } from 'lucide-react';
+import { PageLoader } from '@/components/ui/AppSpinner';
 import { useToast } from '@/hooks/use-toast';
 import { Card } from '@/components/ui/card';
 import { AdminService, type ManagedUserProfile } from '@/services/api/admin.service';
@@ -188,11 +189,7 @@ const UserDataTable: React.FC<DataTableProps> = ({ data, loading, error, onStatu
   const roles = useMemo(() => Array.from(new Set(data.map((u) => u.role))).sort(), [data]);
 
   if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -203,8 +200,8 @@ const UserDataTable: React.FC<DataTableProps> = ({ data, loading, error, onStatu
       />
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50/70 p-4 text-sm text-red-900">
-          <AlertCircle size={16} strokeWidth={1.5} className="shrink-0 text-current" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#B7CCD3] border-l-2 border-l-[#B42318] bg-[#F4F8F9] p-4 text-sm text-[#0C1A21]">
+          <AlertCircle size={16} strokeWidth={1.5} className="shrink-0 text-[#465A63]" />
           <span>{error}</span>
         </div>
       )}

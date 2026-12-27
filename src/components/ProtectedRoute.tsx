@@ -1,8 +1,9 @@
 import React from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Navigate, useLocation } from "react-router-dom";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageLoader } from "@/components/ui/AppSpinner";
 import { getDashboardPathForRole, normalizeRole } from "@/lib/roles";
 
 interface ProtectedRouteProps {
@@ -18,11 +19,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const location = useLocation();
 
   if (loading || (user && !profile && isSyncing)) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <PageLoader fullScreen />;
   }
 
   if (!user) {

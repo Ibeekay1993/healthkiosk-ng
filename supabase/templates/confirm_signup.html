@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Confirm your HealthKiosk NG account</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#E6F0F2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#263840;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#E6F0F2;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#FFFFFF;border:1px solid #B7CCD3;border-radius:16px;overflow:hidden;">
+            <tr>
+              <td style="background-color:#0B4F5E;padding:24px 32px;">
+                <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:7px;background-color:#FFFFFF;color:#0B4F5E;font-size:20px;font-weight:700;vertical-align:middle;margin-right:10px;">+</span>
+                <span style="font-size:18px;font-weight:600;color:#FFFFFF;vertical-align:middle;">HealthKiosk NG</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px;">
+                <h1 style="margin:0 0 12px;font-size:22px;font-weight:600;line-height:1.3;color:#0C1A21;">Confirm your email address</h1>
+                <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#263840;">
+                  Thanks for creating an account with HealthKiosk NG. Click the button below to verify your email address and finish setting up your profile.
+                </p>
+                <table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0;">
+                  <tr>
+                    <td style="border-radius:8px;background-color:#0B5F73;">
+                      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;">
+                        Confirm email address
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:20px 0 8px;font-size:13px;line-height:1.5;color:#465A63;">
+                  If the button does not work, copy and paste this link into your browser:
+                </p>
+                <p style="margin:0 0 24px;font-size:13px;line-height:1.5;word-break:break-all;color:#0B5F73;">
+                  {{ .ConfirmationURL }}
+                </p>
+                <p style="margin:0;font-size:13px;line-height:1.5;color:#465A63;">
+                  If you did not create a HealthKiosk NG account, you can safely ignore this email.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 32px;background-color:#F4F8F9;border-top:1px solid #B7CCD3;font-size:12px;line-height:1.5;color:#465A63;">
+                HealthKiosk NG &middot; Secure telehealth and neighbourhood care across Nigeria<br />
+                Support: <a href="mailto:support@healthkiosk.ng" style="color:#0B5F73;text-decoration:none;">support@healthkiosk.ng</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

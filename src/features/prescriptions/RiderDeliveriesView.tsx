@@ -1,7 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CheckCircle2, Loader2, Truck } from "lucide-react";
+import { CheckCircle2, Truck } from "lucide-react";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { PageHeader } from "@/components/clinical/PageHeader";
 import { StatusBadge } from "@/components/clinical/StatusBadge";
 import { EmptyState } from "@/components/clinical/EmptyState";
@@ -85,7 +86,7 @@ export function RiderDeliveriesView({
                 className="bg-[#0B5F73] text-white hover:bg-[#094D5E]"
               >
                 {busyId === order.id ? (
-                  <Loader2 size={16} className="mr-1.5 animate-spin" />
+                  <AppSpinner className="mr-1.5" />
                 ) : (
                   <Truck size={16} strokeWidth={1.5} className="mr-1.5" />
                 )}
@@ -100,7 +101,7 @@ export function RiderDeliveriesView({
                 className="bg-[#0B5F73] text-white hover:bg-[#094D5E]"
               >
                 {busyId === order.id ? (
-                  <Loader2 size={16} className="mr-1.5 animate-spin" />
+                  <AppSpinner className="mr-1.5" />
                 ) : (
                   <CheckCircle2 size={16} strokeWidth={1.5} className="mr-1.5" />
                 )}

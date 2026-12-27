@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Activity, FileText, Heart, Loader2, Search, Thermometer, UserCheck, Users } from "lucide-react";
+import { Activity, FileText, Heart, Search, Thermometer, UserCheck, Users } from "lucide-react";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { PageHeader } from "@/components/clinical/PageHeader";
 import { EmptyState } from "@/components/clinical/EmptyState";
 
@@ -225,8 +226,8 @@ const Vitals = () => {
           </CardHeader>
           <CardContent className="p-4">
             {loadingPatients ? (
-              <div className="flex justify-center py-6">
-                <Loader2 className="h-5 w-5 animate-spin text-[#0B5F73]" />
+              <div className="flex justify-center py-6 text-[#0B5F73]">
+                <AppSpinner size="md" />
               </div>
             ) : filteredPatients.length === 0 ? (
               <EmptyState

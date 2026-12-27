@@ -2,7 +2,8 @@ import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Activity, CheckCircle2, FlaskConical, Loader2, MessageSquare, Pill } from "lucide-react";
+import { Activity, CheckCircle2, FlaskConical, MessageSquare, Pill } from "lucide-react";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { StatusBadge } from "@/components/clinical/StatusBadge";
 import { EmptyState } from "@/components/clinical/EmptyState";
 import type {
@@ -247,7 +248,7 @@ export function ReportsRecordTabs({
                       className="bg-[#0B5F73] text-white hover:bg-[#094D5E]"
                     >
                       {savingLabId === request.id ? (
-                        <Loader2 size={16} className="mr-1.5 animate-spin" />
+                        <AppSpinner className="mr-1.5" />
                       ) : (
                         <CheckCircle2 size={16} strokeWidth={1.5} className="mr-1.5" />
                       )}

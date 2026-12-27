@@ -1,6 +1,6 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AppSpinner } from '@/components/ui/AppSpinner';
 import {
   Dialog,
   DialogContent,
@@ -49,7 +49,7 @@ export const RejectApplicationDialog: React.FC<RejectApplicationDialogProps> = (
           Cancel
         </Button>
         <Button size="sm" variant="destructive" onClick={onConfirm} disabled={loading}>
-          {loading && <Loader2 size={14} className="mr-1.5 animate-spin" />}
+          {loading && <AppSpinner className="mr-1.5" />}
           Confirm rejection
         </Button>
       </DialogFooter>

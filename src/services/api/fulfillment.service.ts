@@ -50,7 +50,10 @@ export const FulfillmentService = {
     const { data, error } = await supabase
       .from('vendors')
       .select('id, pharmacy_name, location, phone, status, latitude, longitude')
-      .eq('status', 'active');
+      .eq('status', 'active')
+      .eq('verified', true)
+      .order('pharmacy_name', { ascending: true })
+      .limit(100);
 
     if (error) throw error;
     return (data || []) as ActiveVendor[];

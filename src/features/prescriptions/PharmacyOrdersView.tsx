@@ -5,13 +5,13 @@ import {
   ArrowUpRight,
   Clock,
   FileText,
-  Loader2,
   MapPin,
   PackageCheck,
   Phone,
   Pill,
   Store,
 } from "lucide-react";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { PageHeader } from "@/components/clinical/PageHeader";
 import { StatusBadge } from "@/components/clinical/StatusBadge";
 import { EmptyState } from "@/components/clinical/EmptyState";
@@ -149,7 +149,7 @@ export function PharmacyOrdersView({
                   className="bg-[#0B5F73] text-white hover:bg-[#094D5E]"
                 >
                   {busyId === order.id ? (
-                    <Loader2 size={16} className="mr-1.5 animate-spin" />
+                    <AppSpinner className="mr-1.5" />
                   ) : (
                     <PackageCheck size={16} strokeWidth={1.5} className="mr-1.5" />
                   )}

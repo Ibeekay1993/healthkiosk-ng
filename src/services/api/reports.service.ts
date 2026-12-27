@@ -96,17 +96,20 @@ export const ReportsService = {
             .from("consultations")
             .select("id, patient_id, patients(id, full_name, gender, blood_group)")
             .eq("doctor_id", docRow.id)
-            .order("created_at", { ascending: false }),
+            .order("created_at", { ascending: false })
+            .limit(100),
           supabase
             .from("appointments")
             .select("patient_id, patients(id, full_name, gender, blood_group)")
             .eq("doctor_id", docRow.id)
-            .order("appointment_date", { ascending: false }),
+            .order("appointment_date", { ascending: false })
+            .limit(100),
           supabase
             .from("prescriptions")
             .select("patient_id, consultation_id, patients(id, full_name, gender, blood_group)")
             .eq("doctor_id", docRow.id)
-            .order("created_at", { ascending: false }),
+            .order("created_at", { ascending: false })
+            .limit(100),
         ]);
 
         for (const row of consultRes.data || []) {
@@ -135,7 +138,8 @@ export const ReportsService = {
           .from("lab_requests")
           .select("patient_id, patients(id, full_name, gender, blood_group)")
           .eq("vendor_id", vendor.id)
-          .order("created_at", { ascending: false });
+          .order("created_at", { ascending: false })
+          .limit(100);
         for (const row of labRows || []) {
           const p = row.patients as { id?: string; full_name?: string | null; gender?: string | null; blood_group?: string | null } | null;
           pushPatient(p, row.patient_id);
@@ -155,12 +159,14 @@ export const ReportsService = {
             .from("orders")
             .select("patient_id, patients(id, full_name, gender, blood_group)")
             .eq("vendor_id", vendor.id)
-            .order("created_at", { ascending: false }),
+            .order("created_at", { ascending: false })
+            .limit(100),
           supabase
             .from("prescriptions")
             .select("patient_id, patients(id, full_name, gender, blood_group)")
             .eq("selected_vendor_id", vendor.id)
-            .order("created_at", { ascending: false }),
+            .order("created_at", { ascending: false })
+            .limit(100),
         ]);
         for (const row of orderRows.data || []) {
           const p = row.patients as { id?: string; full_name?: string | null; gender?: string | null; blood_group?: string | null } | null;
@@ -176,7 +182,8 @@ export const ReportsService = {
         .from("vitals")
         .select("patient_id, patients(id, full_name, gender, blood_group)")
         .eq("recorded_by", userId)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(100);
       for (const row of vitalRows || []) {
         const p = row.patients as { id?: string; full_name?: string | null; gender?: string | null; blood_group?: string | null } | null;
         pushPatient(p, row.patient_id);

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { nigeriaStates } from "@/lib/nigeria-states";
-import { Edit, Loader2, Save, X } from "lucide-react";
+import { Edit, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -211,7 +212,7 @@ export const EditableProfileCard: React.FC<EditableProfileCardProps> = ({
       {isEditing && (
         <CardFooter className="border-t border-[#B7CCD3] px-4 py-2.5">
           <Button onClick={() => void handleSaveClick()} disabled={isSaving} size="sm" className="ml-auto">
-            {isSaving ? <Loader2 size={16} className="mr-2 animate-spin" /> : <Save size={16} strokeWidth={1.5} className="mr-2" />}
+            {isSaving ? <AppSpinner className="mr-2" /> : <Save size={16} strokeWidth={1.5} className="mr-2" />}
             Save changes
           </Button>
         </CardFooter>

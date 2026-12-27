@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, RefreshCw, Home, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { performSecureSignOut } from "@/lib/authSession";
 import { isStaleChunkErrorMessage, recoverFromStaleChunk } from "@/lib/chunkRecovery";
 
@@ -67,7 +68,7 @@ export class ChunkErrorBoundary extends React.Component<Props, State> {
         return (
           <div className="flex min-h-screen items-center justify-center bg-[#F4F8F9] p-4 text-[#263840]">
             <div className="flex flex-col items-center gap-3 text-center">
-              <RefreshCw className="h-7 w-7 animate-spin text-[#0B5F73]" />
+              <AppSpinner size="md" className="text-[#0B5F73]" />
               <p className="text-sm font-medium text-[#263840]">Loading updated application bundle...</p>
             </div>
           </div>
@@ -89,7 +90,7 @@ export class ChunkErrorBoundary extends React.Component<Props, State> {
             </div>
 
             {this.state.error?.message && (
-              <div className="max-h-28 overflow-x-auto rounded-lg border border-[#B7CCD3] bg-[#DDECEF]/60 p-3 text-left font-mono text-xs text-red-800">
+              <div className="max-h-28 overflow-x-auto rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3 text-left font-mono text-xs text-[#263840]">
                 {this.state.error.message}
               </div>
             )}

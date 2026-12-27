@@ -17,10 +17,10 @@ import {
   CheckCircle2,
   FileText,
   FlaskConical,
-  Loader2,
   Upload,
   Wallet,
 } from 'lucide-react';
+import { AppSpinner, PageLoader } from '@/components/ui/AppSpinner';
 
 interface LabDashboardRequestItem {
   id: string;
@@ -84,11 +84,7 @@ const LabDashboard: React.FC = () => {
   };
 
   if (authLoading || (queryLoading && !dashboardData) || !profile) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-[#0B5F73]" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -201,7 +197,7 @@ const LabDashboard: React.FC = () => {
                           onClick={() => void handleAdvanceStatus(req.id, req.status)}
                         >
                           {isBusy ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <AppSpinner />
                           ) : req.status === 'sample_collected' ? (
                             'Start processing'
                           ) : (

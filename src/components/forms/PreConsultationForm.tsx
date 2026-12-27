@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2 } from 'lucide-react';
+import { AppSpinner } from '@/components/ui/AppSpinner';
 import { PaymentRailSelector } from '@/components/clinical/PaymentRailSelector';
 import { defaultPaymentRail, type PaymentRailId } from '@/lib/paymentRails';
 import type { PreConsultationSubmission } from '@/types/domain';
@@ -115,7 +115,7 @@ const PreConsultationForm: React.FC<PreConsultationFormProps> = ({
       </div>
 
       <Button type="submit" className="w-full" disabled={loading}>
-        {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {loading && <AppSpinner className="mr-2" />}
         {submitButtonText}
       </Button>
     </form>

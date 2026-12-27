@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, CreditCard, DollarSign, Loader2, Wallet } from "lucide-react";
+import { ArrowRight, CreditCard, DollarSign, Wallet } from "lucide-react";
+import { PageLoader } from "@/components/ui/AppSpinner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -141,9 +142,7 @@ const WalletPage = ({
           </CardHeader>
           <CardContent className="p-0">
             {loading ? (
-              <div className="flex justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              </div>
+              <PageLoader />
             ) : transactions.length === 0 ? (
               <div className="p-5">
                 <EmptyState

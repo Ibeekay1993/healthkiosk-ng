@@ -118,6 +118,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const lastActivityRef = useRef<number>(Date.now());
   const sessionStartedRef = useRef<number>(Date.now());
   const lastThrottleWriteRef = useRef<number>(0);
+  const isRegisteringRef = useRef<boolean>(false);
 
   const userRole = profile ? normalizeRole(profile.role) : null;
 
@@ -159,7 +160,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const verifyServerSession = useCallback(async (): Promise<User | null> => {
+  const verifyServerSession = useCallback(async (): Promise<{ user: User; session: Session } | null> => {
     try {
       const {
         data: { session: localSession },
@@ -184,7 +185,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         return null;
       }
 
-      return verifiedUser;
+      return { user: verifiedUser, session: localSession };
     } catch {
       await clearUnverifiedSession({
         title: "Authentication server unavailable",
@@ -210,10 +211,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const checkUser = async () => {
       try {
-        const verifiedUser = await verifyServerSession();
+        const {
+          data: { session: localSession },
+        } = await withAuthTimeout(supabase.auth.getSession());
         if (!active) return;
 
-        if (!verifiedUser) {
+        if (!localSession?.user) {
           clearPrivateQueryCacheIfIdentityChanged(null);
           setSession(null);
           setUser(null);
@@ -221,14 +224,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
 
-        const {
-          data: { session: activeSession },
-        } = await supabase.auth.getSession();
+        // Parallelize server JWT verification and authoritative profile lookup
+        const [userVerifyRes, profileRes] = await Promise.all([
+          withAuthTimeout(supabase.auth.getUser()).then(
+            (res): { user: User | null; error: Error | null } => ({
+              user: res.data.user,
+              error: res.error,
+            }),
+            (): { user: User | null; error: Error | null } => ({
+              user: null,
+              error: new Error("Auth server unreachable"),
+            }),
+          ),
+          fetchAndSetProfile(localSession.user),
+        ]);
         if (!active) return;
 
+        const verifiedUser = userVerifyRes.user;
+        if (userVerifyRes.error || !verifiedUser) {
+          await clearUnverifiedSession({
+            title: "Session verification failed",
+            message: "Your session could not be verified with the server. Sign in again.",
+            type: "warning",
+          });
+          return;
+        }
+
         clearPrivateQueryCacheIfIdentityChanged(verifiedUser.id);
-        const profileRes = await fetchAndSetProfile(verifiedUser);
-        if (!active) return;
 
         if (profileRes.error) {
           await clearUnverifiedSession({
@@ -239,12 +261,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
 
-        setSession(activeSession);
+        setSession(localSession);
         setUser(verifiedUser);
 
         const clocks = syncSessionClocks(
           verifiedUser.id,
-          activeSession?.access_token,
+          localSession.access_token,
         );
         lastActivityRef.current = clocks.lastActivityAt;
         sessionStartedRef.current = clocks.sessionStartedAt;
@@ -279,6 +301,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         if (event === "SIGNED_IN") {
+          if (isRegisteringRef.current) {
+            return;
+          }
           clearPrivateQueryCacheIfIdentityChanged(currentUser.id);
           const clocks = syncSessionClocks(
             currentUser.id,
@@ -345,8 +370,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             data: { session: localSession },
           } = await supabase.auth.getSession();
           if (!localSession?.user) return;
-          const verifiedUser = await verifyServerSession();
-          if (!verifiedUser && active) {
+          const verifiedSession = await verifyServerSession();
+          if (!verifiedSession && active) {
             navigate("/login", { replace: true });
           }
         })();
@@ -494,56 +519,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     const fullName = `${firstName} ${lastName}`.trim();
-    const { data, error } = await withAuthTimeout(
-      supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            first_name: firstName.trim(),
-            last_name: lastName.trim(),
-            full_name: fullName,
-            role,
+    isRegisteringRef.current = true;
+    try {
+      const { data, error } = await withAuthTimeout(
+        supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: {
+              first_name: firstName.trim(),
+              last_name: lastName.trim(),
+              full_name: fullName,
+              role,
+            },
           },
+        }),
+      );
+
+      if (error) throw error;
+      if (!data.user) {
+        throw new Error("Registration failed: no user returned.");
+      }
+
+      if (!data.session) {
+        setGlobalNotification({
+          title: "Verify your email",
+          message: "We sent a confirmation link to your email address before signing in.",
+          type: "info",
+        });
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      clearPrivateQueryCacheIfIdentityChanged(data.user.id);
+      const clocks = syncSessionClocks(data.user.id, data.session.access_token);
+      lastActivityRef.current = clocks.lastActivityAt;
+      sessionStartedRef.current = clocks.sessionStartedAt;
+
+      const { error: profileError } = await supabase.from("profiles").upsert(
+        {
+          id: data.user.id,
+          email: email.trim(),
+          full_name: fullName,
+          role,
+          onboarding_completed: false,
         },
-      }),
-    );
+        { onConflict: "id" },
+      );
 
-    if (error) throw error;
-    if (!data.user) {
-      throw new Error("Registration failed: no user returned.");
-    }
+      if (profileError) throw profileError;
 
-    if (!data.session) {
-      setGlobalNotification({
-        title: "Verify your email",
-        message: "We sent a confirmation link to your email address before signing in.",
-        type: "info",
-      });
-      navigate("/login", { replace: true });
-      return;
-    }
+      const { profile: newProfile } = await fetchAndSetProfile(data.user);
+      setSession(data.session);
+      setUser(data.user);
+      const newRole = newProfile ? normalizeRole(newProfile.role) : normalizeRole(role);
 
-    const { error: profileError } = await supabase.from("profiles").upsert(
-      {
-        id: data.user.id,
-        email: email.trim(),
-        full_name: fullName,
-        role,
-        onboarding_completed: false,
-      },
-      { onConflict: "id" },
-    );
-
-    if (profileError) throw profileError;
-
-    const { profile: newProfile } = await fetchAndSetProfile(data.user);
-    const newRole = newProfile ? normalizeRole(newProfile.role) : "Patient";
-
-    if (!newProfile?.onboarding_completed) {
-      navigate("/onboarding", { replace: true });
-    } else {
-      navigate(getDashboardPathForRole(newRole), { replace: true });
+      if (!newProfile?.onboarding_completed) {
+        navigate("/onboarding", { replace: true });
+      } else {
+        navigate(getDashboardPathForRole(newRole), { replace: true });
+      }
+    } finally {
+      isRegisteringRef.current = false;
     }
   };
 

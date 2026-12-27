@@ -13,11 +13,11 @@ import {
   Activity,
   Building2,
   FileText,
-  Loader2,
   MapPin,
   MessageSquare,
   Wallet,
 } from 'lucide-react';
+import { PageLoader } from '@/components/ui/AppSpinner';
 
 interface KioskRecentVital {
   id: string;
@@ -46,18 +46,14 @@ const KioskPartnerDashboard: React.FC = () => {
   const stations = dashboardData?.stations || [];
 
   if (authLoading || (queryLoading && !dashboardData) || !profile) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-[#0B5F73]" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Kiosk operations"
-        description={kiosk?.business_name || profile.business_name || profile.full_name || 'Neighborhood care station'}
+        description={kiosk?.business_name || profile.business_name || profile.full_name || 'Neighbourhood care station'}
         meta={kiosk?.location || profile.state || undefined}
         actions={
           <div className="flex flex-wrap gap-2">

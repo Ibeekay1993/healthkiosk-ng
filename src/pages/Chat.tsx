@@ -268,8 +268,8 @@ const ChatPage: React.FC = () => {
         </div>
 
         {escalated ? (
-          <div className="space-y-3 border-t border-emerald-200 bg-emerald-50/70 p-4 text-center">
-            <p className="text-sm font-medium text-emerald-950">
+          <div className="space-y-3 border-t border-[#B7CCD3] bg-[#F4F8F9] p-4 text-center">
+            <p className="text-sm font-medium text-[#0C1A21]">
               Your intake is queued for an available doctor.
             </p>
             <div className="flex flex-wrap justify-center gap-2">

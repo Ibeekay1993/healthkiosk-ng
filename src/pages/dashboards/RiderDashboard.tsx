@@ -12,7 +12,6 @@ import { StatusBadge } from '@/components/clinical/StatusBadge';
 import { EmptyState } from '@/components/clinical/EmptyState';
 import {
   CheckCircle2,
-  Loader2,
   MapPin,
   Navigation,
   Package,
@@ -20,6 +19,7 @@ import {
   Truck,
   Wallet,
 } from 'lucide-react';
+import { AppSpinner, PageLoader } from '@/components/ui/AppSpinner';
 
 interface RiderOrderItem {
   id: string;
@@ -140,11 +140,7 @@ const RiderDashboard: React.FC = () => {
   };
 
   if (authLoading || loading || !profile) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-[#0B5F73]" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -218,7 +214,7 @@ const RiderDashboard: React.FC = () => {
                 </div>
                 <Button size="sm" disabled={busyOrderId === order.id} onClick={() => void handleComplete(order.id)}>
                   {busyOrderId === order.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <AppSpinner />
                   ) : (
                     <>
                       <CheckCircle2 size={14} strokeWidth={1.6} className="mr-1.5" />
@@ -267,7 +263,7 @@ const RiderDashboard: React.FC = () => {
                   </div>
                   <Button size="sm" onClick={() => void handleAccept(order.id)} disabled={!verified || busyOrderId === order.id}>
                     {busyOrderId === order.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <AppSpinner />
                     ) : (
                       <>
                         <Truck size={14} strokeWidth={1.6} className="mr-1.5" />

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Camera, Loader2, RefreshCcw, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, Camera, RefreshCcw, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AppSpinner } from '@/components/ui/AppSpinner';
 import { Card, CardContent } from '@/components/ui/card';
 import { analyzeHealthImage } from '@/services/geminiService';
 import { PageHeader } from '@/components/clinical/PageHeader';
@@ -120,7 +121,7 @@ const AIVisionScan: React.FC<AIVisionScanProps> = ({ onBack }) => {
                 >
                   {isAnalyzing ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <AppSpinner className="mr-2" />
                       Analyzing image
                     </>
                   ) : (

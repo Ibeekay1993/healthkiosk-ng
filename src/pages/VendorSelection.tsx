@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { MapPin, Navigation, Phone, Store, Loader2 } from 'lucide-react';
+import { MapPin, Navigation, Phone, Store } from 'lucide-react';
+import { AppSpinner, PageLoader } from '@/components/ui/AppSpinner';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -148,11 +149,7 @@ const VendorSelection = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -258,7 +255,7 @@ const VendorSelection = () => {
               <span className="font-medium text-foreground">{fulfillmentMode}</span>.
             </p>
             <Button onClick={() => void handleConfirmOrder()} disabled={submitting} className="h-10 w-full sm:w-auto">
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirm pharmacy order'}
+              {submitting ? <AppSpinner /> : 'Confirm pharmacy order'}
             </Button>
           </div>
         </div>

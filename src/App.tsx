@@ -1,17 +1,22 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Layout from "@/router/Layout";
 import AdminLayout from "@/components/layouts/AdminLayout";
 import { ChunkErrorBoundary } from "@/components/ChunkErrorBoundary";
-import PageSkeleton from "@/components/ui/PageSkeleton";
+import { PageLoader } from "@/components/ui/AppSpinner";
+import { Toaster } from "@/components/ui/toaster";
 import { DeployVersionWatcher } from "@/components/DeployVersionWatcher";
+import { useAuth } from "@/contexts/AuthContext";
+import { prefetchRoleRoutes } from "@/lib/routePrefetch";
 
-// Public & entry views
-const Home = lazy(() => import("@/pages/Home"));
-const Login = lazy(() => import("@/pages/Login"));
-const Register = lazy(() => import("@/pages/Register"));
+// Eager public entry views for instant first paint (zero lazy-chunk waterfall)
+import Home from "@/pages/Home";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+
+// Lazy secondary public & clinical routes
 const FindKiosk = lazy(() => import("@/pages/FindKiosk"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const AdminSetup = lazy(() => import("@/pages/AdminSetup"));
@@ -57,9 +62,16 @@ const AdminSettings = lazy(() => import("@/pages/dashboards/admin/AdminSettings"
 const AdminSecurity = lazy(() => import("@/pages/dashboards/admin/AdminSecurity"));
 
 const App: React.FC = () => {
+  const { user, userRole } = useAuth();
+
+  useEffect(() => {
+    if (!user || !userRole) return;
+    return prefetchRoleRoutes(userRole);
+  }, [user, userRole]);
+
   return (
     <ChunkErrorBoundary>
-      <Suspense fallback={<PageSkeleton />}>
+      <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Home />} />
@@ -126,6 +138,7 @@ const App: React.FC = () => {
           </Route>
         </Routes>
       </Suspense>
+      <Toaster />
       <DeployVersionWatcher />
     </ChunkErrorBoundary>
   );

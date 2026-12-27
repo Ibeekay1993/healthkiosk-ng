@@ -9,7 +9,6 @@ import {
   FlaskConical,
   Monitor,
   PlusSquare,
-  RefreshCw,
   Share,
   Smartphone,
   Stethoscope,
@@ -19,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/clinical/PageHeader";
-import { StatusBadge } from "@/components/clinical/StatusBadge";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { getDeferredInstallPrompt } from "@/components/pwa/InstallAppPrompt";
 
 interface ReleaseMetadata {
@@ -105,7 +104,9 @@ const DownloadApp: React.FC = () => {
           <ArrowLeft className="mr-1.5 h-4 w-4" strokeWidth={1.6} />
           Back
         </Button>
-        <StatusBadge tone="active" label={`Version ${release?.version || "1.1.0"}`} />
+        <span className="text-sm font-medium text-[#465A63]">
+          Version {release?.version || "1.1.0"}
+        </span>
       </div>
 
       <PageHeader
@@ -164,7 +165,7 @@ const DownloadApp: React.FC = () => {
                   </Button>
                 ) : apkAvailable === null ? (
                   <Button disabled size="lg" className="h-11 w-full rounded-lg text-sm font-medium">
-                    <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                    <AppSpinner className="mr-2" />
                     Checking app package ({sizeMb})
                   </Button>
                 ) : (
@@ -216,9 +217,9 @@ const DownloadApp: React.FC = () => {
         <div className="grid gap-6 md:grid-cols-2 md:items-start">
           <Card className="rounded-xl border border-[#B7CCD3] bg-white shadow-none">
             <CardContent className="space-y-4 p-6">
-              <h2 className="text-lg font-medium text-[#0C1A21]">Install on iPhone and iPad</h2>
+              <h2 className="text-lg font-medium text-[#0C1A21]">iPhone &amp; iPad web app</h2>
               <p className="text-sm leading-relaxed text-[#263840]">
-                Add HealthKiosk NG via Safari for a full-screen Home Screen app with camera and microphone support for video visits. Native App Store release is planned alongside Apple TestFlight distribution.
+                The iPhone version is currently a full-screen Safari web app rather than an App Store download. Add it to your Home Screen below for fast access with camera and microphone support for video visits. Native App Store distribution is planned via Apple TestFlight.
               </p>
 
               <div className="space-y-2.5">

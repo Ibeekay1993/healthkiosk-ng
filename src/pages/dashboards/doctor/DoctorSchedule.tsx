@@ -4,7 +4,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { Calendar, ClipboardList, FileText, Loader2, User, Video } from 'lucide-react';
+import { Calendar, ClipboardList, FileText, User, Video } from 'lucide-react';
+import { PageLoader } from '@/components/ui/AppSpinner';
 import { format, isFuture, isPast, parseISO } from 'date-fns';
 import { PageHeader } from '@/components/clinical/PageHeader';
 import { StatusBadge } from '@/components/clinical/StatusBadge';
@@ -112,9 +113,7 @@ const DoctorSchedule: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="flex h-48 items-center justify-center">
-          <Loader2 className="animate-spin text-[#0B5F73]" size={26} />
-        </div>
+        <PageLoader />
       ) : appointments.length > 0 ? (
         <div className="space-y-2.5">
           {appointments.map((app) => {

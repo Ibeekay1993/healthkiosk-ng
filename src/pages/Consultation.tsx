@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, FileText, FlaskConical, Loader2, Pill, Video } from "lucide-react";
+import { ArrowLeft, FileText, FlaskConical, Pill, Video } from "lucide-react";
+import { AppSpinner, PageLoader } from "@/components/ui/AppSpinner";
 import { useAuth } from "@/contexts/AuthContext";
 import { isUuid } from "@/services/api/consultation.service";
 import { defaultPaymentRail, type PaymentRailId } from "@/lib/paymentRails";
@@ -76,12 +77,7 @@ const Consultation = () => {
           : { tone: "neutral", label: "Completed" };
 
   if (session.initializing) {
-    return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Preparing consultation room</p>
-      </div>
-    );
+    return <PageLoader label="Preparing consultation room" />;
   }
 
   return (
@@ -158,7 +154,7 @@ const Consultation = () => {
                 disabled={session.isCompletingDoctor}
                 className="h-9"
               >
-                {session.isCompletingDoctor ? <Loader2 size={16} className="animate-spin" /> : "Mark complete"}
+                {session.isCompletingDoctor ? <AppSpinner /> : "Mark complete"}
               </Button>
             )}
         </div>

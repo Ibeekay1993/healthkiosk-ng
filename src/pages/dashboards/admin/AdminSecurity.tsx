@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Clock, Loader2, LogIn, Shield, UserCheck, UserX } from 'lucide-react';
+import { Clock, LogIn, Shield, UserCheck, UserX } from 'lucide-react';
+import { PageLoader } from '@/components/ui/AppSpinner';
 import { PageHeader } from '@/components/clinical/PageHeader';
 import { StatusBadge } from '@/components/clinical/StatusBadge';
 import { EmptyState } from '@/components/clinical/EmptyState';
@@ -25,17 +26,23 @@ const AdminSecurity: React.FC = () => {
       const entries: AuditEntry[] = [];
 
       const sources = [
-        { table: 'doctors' as const, role: 'Doctor', nameCol: 'full_name' },
-        { table: 'vendors' as const, role: 'Vendor', nameCol: 'pharmacy_name' },
-        { table: 'delivery_riders' as const, role: 'Rider', nameCol: 'full_name' },
-        { table: 'kiosk_partners' as const, role: 'Kiosk', nameCol: 'business_name' },
+        { table: 'doctors' as const, role: 'Doctor', nameCol: 'full_name', cols: 'id, full_name, verified, status, created_at, updated_at' },
+        { table: 'vendors' as const, role: 'Vendor', nameCol: 'pharmacy_name', cols: 'id, pharmacy_name, verified, status, created_at, updated_at' },
+        { table: 'delivery_riders' as const, role: 'Rider', nameCol: 'full_name', cols: 'id, full_name, verified, status, created_at, updated_at' },
+        { table: 'kiosk_partners' as const, role: 'Kiosk', nameCol: 'business_name', cols: 'id, business_name, verified, created_at, updated_at' },
       ];
 
-      for (const src of sources) {
-        const { data } = await supabase.from(src.table).select('*').order('updated_at', { ascending: false }).limit(10);
-        if (data) {
+      const results = await Promise.all(
+        sources.map((src) =>
+          supabase.from(src.table).select(src.cols).order('updated_at', { ascending: false }).limit(15),
+        ),
+      );
+
+      results.forEach((res, idx) => {
+        const src = sources[idx];
+        if (res.data) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          data.forEach((item: any) => {
+          res.data.forEach((item: any) => {
             entries.push({
               id: `${src.table}-${item.id}`,
               action: item.verified ? 'Approved' : item.status === 'rejected' ? 'Rejected' : 'Registered',
@@ -46,7 +53,7 @@ const AdminSecurity: React.FC = () => {
             });
           });
         }
-      }
+      });
 
       entries.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       setLogs(entries.slice(0, 30));
@@ -74,9 +81,7 @@ const AdminSecurity: React.FC = () => {
       />
 
       {loading ? (
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="animate-spin text-primary" size={28} />
-        </div>
+        <PageLoader />
       ) : logs.length === 0 ? (
         <EmptyState icon={Shield} title="No security events recorded" />
       ) : (

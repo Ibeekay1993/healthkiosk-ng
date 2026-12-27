@@ -19,12 +19,12 @@ import {
   Clock,
   FileText,
   FlaskConical,
-  Loader2,
   Stethoscope,
   Users,
   Video,
   Wallet,
 } from 'lucide-react';
+import { PageLoader } from '@/components/ui/AppSpinner';
 
 interface DoctorConsultationItem {
   id: string;
@@ -168,11 +168,7 @@ const DoctorDashboard: React.FC = () => {
   });
 
   if (authLoading || (queryLoading && !dashboardData) || !profile) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

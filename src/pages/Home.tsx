@@ -7,7 +7,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getDashboardPathForRole } from "@/lib/roles";
 import { ROLE_ENTRY_CARDS } from "@/config/navigation";
 import { HealthKioskMark } from "@/components/TopNav";
-import { StatusBadge } from "@/components/clinical/StatusBadge";
 
 const CARE_FLOW_STEPS = [
   {
@@ -23,7 +22,7 @@ const CARE_FLOW_STEPS = [
   {
     code: "03",
     title: "Prescriptions and labs",
-    description: "Route approved orders directly to verified neighborhood pharmacies, labs, and dispatch riders.",
+    description: "Route approved orders directly to verified neighbourhood pharmacies, labs, and dispatch riders.",
   },
 ];
 
@@ -69,9 +68,6 @@ const Home: React.FC = () => {
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-8 sm:px-6 md:py-11 lg:grid-cols-12 lg:gap-10 lg:px-8">
           <div className="space-y-5 lg:col-span-6">
             <div className="space-y-3">
-              <p className="text-sm font-medium text-[#CFE6EC]">
-                Nigeria telehealth and neighborhood care network
-              </p>
               <h1 className="text-[32px] font-medium leading-[1.08] tracking-[-0.02em] text-white sm:text-[40px] lg:text-[44px]">
                 See a Nigerian doctor, near you or online
               </h1>
@@ -105,22 +101,17 @@ const Home: React.FC = () => {
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#E4F2F5] hover:text-white hover:underline transition-clinical"
               >
                 <Download size={15} strokeWidth={1.6} className="text-current" />
-                <span>Install Android app or iPhone Web App for all roles</span>
+                <span>Get the Android or iPhone app</span>
               </Link>
             </div>
           </div>
 
           <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#083D49] p-2.5 shadow-[0_14px_36px_rgba(6,28,34,0.32)]">
-              <img
-                src="/images/hero-consultation.jpg"
-                alt="Nigerian doctor consulting with a patient at a clinic desk beside a blood pressure monitor"
-                className="aspect-[4/3] w-full rounded-xl object-cover"
-              />
-              <p className="px-2 pt-2.5 pb-0.5 text-sm font-medium text-[#D6ECF0]">
-                Clinic and neighborhood kiosk care connected to your medical record
-              </p>
-            </div>
+            <img
+              src="/images/hero-consultation.jpg"
+              alt="Doctor consulting with a patient beside a blood pressure monitor"
+              className="aspect-[4/3] w-full rounded-2xl object-cover shadow-[0_14px_36px_rgba(6,28,34,0.28)]"
+            />
           </div>
         </div>
       </section>
@@ -153,7 +144,6 @@ const Home: React.FC = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-base font-medium text-[#0C1A21]">Patient</span>
-                <StatusBadge tone="active" label="Instant access" />
               </div>
               <p className="text-sm leading-relaxed text-[#263840]">
                 Log vitals, run symptom triage, consult doctors live, and track prescriptions or lab results.

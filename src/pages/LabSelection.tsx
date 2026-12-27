@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { FlaskConical, Loader2, MapPin, Navigation, Phone } from 'lucide-react';
+import { FlaskConical, MapPin, Navigation, Phone } from 'lucide-react';
+import { AppSpinner, PageLoader } from '@/components/ui/AppSpinner';
 import { useToast } from '@/hooks/use-toast';
 import {
   fulfillmentModeOptions,
@@ -111,11 +112,7 @@ const LabSelection = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -213,7 +210,7 @@ const LabSelection = () => {
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
             <p className="text-sm text-secondary-foreground">Laboratory selected for diagnostic order.</p>
             <Button onClick={() => void handleConfirm()} disabled={submitting} className="h-10 w-full sm:w-auto">
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirm laboratory'}
+              {submitting ? <AppSpinner /> : 'Confirm laboratory'}
             </Button>
           </div>
         </div>

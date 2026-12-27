@@ -20,7 +20,8 @@ import { PageHeader } from '@/components/clinical/PageHeader';
 import { MetricTile } from '@/components/clinical/MetricTile';
 import { StatusBadge } from '@/components/clinical/StatusBadge';
 import { EmptyState } from '@/components/clinical/EmptyState';
-import { AlertCircle, Check, CheckCircle, Eye, Loader2, Mail, Search, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle, Eye, Mail, Search, X } from 'lucide-react';
+import { PageLoader } from '@/components/ui/AppSpinner';
 
 const ROLE_FILTERS = ['all', ...Object.keys(PARTNER_ROLE_TABLE_MAP)] as const;
 const STATUS_FILTERS = [
@@ -193,12 +194,10 @@ const AdminApprovals: React.FC = () => {
       </Card>
 
       {loading ? (
-        <div className="flex h-64 items-center justify-center">
-          <Loader2 className="animate-spin text-primary" size={28} />
-        </div>
+        <PageLoader />
       ) : error ? (
-        <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50/70 p-4 text-sm text-red-900">
-          <AlertCircle size={16} strokeWidth={1.5} className="shrink-0 text-current" />
+        <div className="flex items-center gap-3 rounded-xl border border-[#B7CCD3] border-l-2 border-l-[#B42318] bg-[#F4F8F9] p-4 text-sm text-[#0C1A21]">
+          <AlertCircle size={16} strokeWidth={1.5} className="shrink-0 text-[#465A63]" />
           <span>{error}</span>
         </div>
       ) : filtered.length === 0 ? (

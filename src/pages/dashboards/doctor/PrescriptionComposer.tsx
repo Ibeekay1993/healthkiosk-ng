@@ -23,13 +23,13 @@ import { EmptyState } from "@/components/clinical/EmptyState";
 import {
   ChevronRight,
   FlaskConical,
-  Loader2,
   Navigation,
   Phone,
   ShoppingBag,
   UserCheck,
   Users,
 } from "lucide-react";
+import { AppSpinner, PageLoader } from "@/components/ui/AppSpinner";
 
 type ComposerState = {
   consultationId?: string;
@@ -224,11 +224,7 @@ const PrescriptionComposer = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-[#0B5F73]" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -396,7 +392,7 @@ const PrescriptionComposer = () => {
             <div className="flex justify-end border-t border-[#B7CCD3] pt-4">
               <Button onClick={() => void handleSubmit()} disabled={submitting || !selectedPatientId}>
                 {submitting ? (
-                  <Loader2 size={16} className="animate-spin" />
+                  <AppSpinner />
                 ) : (
                   <>
                     Submit {requestType === "lab" ? "lab request" : "prescription"}

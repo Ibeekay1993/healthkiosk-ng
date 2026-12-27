@@ -2,9 +2,10 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { HealthKioskMark } from "@/components/TopNav";
 
 const Login: React.FC = () => {
@@ -131,8 +132,8 @@ const Login: React.FC = () => {
           )}
 
           {(error || globalNotification?.type === "warning" || globalNotification?.type === "error") && (
-            <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
-              <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-current" />
+            <div className="flex items-start gap-2 rounded-lg border border-[#B7CCD3] border-l-2 border-l-[#B42318] bg-[#F4F8F9] p-3 text-sm text-[#0C1A21]">
+              <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-[#465A63]" />
               <span>{error || globalNotification?.message}</span>
             </div>
           )}
@@ -152,7 +153,7 @@ const Login: React.FC = () => {
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <AppSpinner className="mr-2" />
                   {resetMode ? "Sending link" : "Signing in"}
                 </>
               ) : resetMode ? (

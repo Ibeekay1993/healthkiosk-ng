@@ -177,7 +177,7 @@ const TopNav: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleSignOut()}
-                    className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-destructive hover:bg-red-50 transition-clinical"
+                    className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm text-destructive hover:bg-[#F4F8F9] transition-clinical"
                   >
                     <LogOut size={16} strokeWidth={1.5} />
                     <span>Sign out</span>

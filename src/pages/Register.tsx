@@ -12,23 +12,63 @@ import {
   Eye,
   EyeOff,
   FlaskConical,
-  Loader2,
   Stethoscope,
   Truck,
   User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { HealthKioskMark } from "@/components/TopNav";
 
-const ROLE_OPTIONS: { value: UserRole; label: string; icon: React.ElementType }[] = [
-  { value: "Patient", label: "Patient", icon: User },
-  { value: "Doctor", label: "Doctor", icon: Stethoscope },
-  { value: "Health Kiosk Partner", label: "Kiosk", icon: Briefcase },
-  { value: "Pharmacy Partner", label: "Pharmacy", icon: Building2 },
-  { value: "Laboratory Partner", label: "Lab", icon: FlaskConical },
-  { value: "Delivery Rider", label: "Rider", icon: Truck },
+interface RoleOption {
+  value: UserRole;
+  label: string;
+  description: string;
+  icon: React.ElementType;
+}
+
+const PATIENT_ROLE: RoleOption = {
+  value: "Patient",
+  label: "Patient",
+  description: "Book doctor visits and track your health",
+  icon: User,
+};
+
+const PROVIDER_ROLES: RoleOption[] = [
+  {
+    value: "Doctor",
+    label: "Doctor",
+    description: "Consult patients and issue prescriptions",
+    icon: Stethoscope,
+  },
+  {
+    value: "Health Kiosk Partner",
+    label: "Kiosk partner",
+    description: "Record walk-in vitals at your station",
+    icon: Briefcase,
+  },
+  {
+    value: "Pharmacy Partner",
+    label: "Pharmacy",
+    description: "Receive and dispense prescriptions",
+    icon: Building2,
+  },
+  {
+    value: "Laboratory Partner",
+    label: "Lab partner",
+    description: "Process lab orders and share results",
+    icon: FlaskConical,
+  },
+  {
+    value: "Delivery Rider",
+    label: "Rider",
+    description: "Pick up and deliver fulfilled orders",
+    icon: Truck,
+  },
 ];
+
+const ALL_ROLES: RoleOption[] = [PATIENT_ROLE, ...PROVIDER_ROLES];
 
 const Register: React.FC = () => {
   const { register } = useAuth();
@@ -43,7 +83,7 @@ const Register: React.FC = () => {
 
   const initialRole = location.state?.role;
   const [role, setRole] = useState<UserRole>(
-    typeof initialRole === "string" && isSelfRegistrableRole(initialRole) ? initialRole : "Patient"
+    typeof initialRole === "string" && isSelfRegistrableRole(initialRole) ? initialRole : "Patient",
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +94,7 @@ const Register: React.FC = () => {
     }
   }, [location.state]);
 
-  const selectedRoleOption = ROLE_OPTIONS.find((item) => item.value === role) || ROLE_OPTIONS[0];
+  const selectedRoleOption = ALL_ROLES.find((item) => item.value === role) || PATIENT_ROLE;
 
   const handleNextStep = () => {
     if (!firstName.trim() || !lastName.trim()) {
@@ -84,6 +124,8 @@ const Register: React.FC = () => {
     }
   };
 
+  const patientSelected = role === "Patient";
+
   return (
     <div className="flex min-h-dvh w-full items-center justify-center bg-[#E6F0F2] px-4 py-4 text-[#263840]">
       <div className="w-full max-w-[500px] space-y-4 rounded-2xl border border-[#B7CCD3] bg-white p-5 shadow-[0_8px_24px_rgba(12,26,33,0.10)] sm:p-6">
@@ -102,42 +144,63 @@ const Register: React.FC = () => {
             Create an account
           </h1>
           <p className="text-sm text-[#465A63]">
-            {step === 1
-              ? "Choose your role and enter your name."
-              : `Step 2: Account details for ${selectedRoleOption.label}`}
+            {step === 1 ? "Choose your role and enter your name." : "Enter your email and password."}
           </p>
         </div>
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
+        <form className="space-y-3.5" onSubmit={handleSubmit}>
           {step === 1 ? (
             <>
-              <div className="space-y-2">
-                <span className="block text-sm font-medium text-[#0C1A21]">Account role</span>
-                <div className="grid grid-cols-3 gap-2">
-                  {ROLE_OPTIONS.map((opt) => {
-                    const selected = role === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setRole(opt.value)}
-                        className={`flex items-center justify-center gap-2 rounded-lg border px-2.5 py-2.5 text-sm transition-clinical ${
-                          selected
-                            ? "border-[#0B5F73] bg-[#0B5F73] font-medium text-white shadow-xs"
-                            : "border-[#6F8A94] bg-white font-medium text-[#263840] hover:border-[#0B5F73] hover:text-[#0C1A21]"
-                        }`}
-                      >
-                        <opt.icon size={16} strokeWidth={1.6} />
-                        <span>{opt.label}</span>
-                      </button>
-                    );
-                  })}
+              <div className="space-y-2.5">
+                <div className="space-y-1.5">
+                  <span className="block text-sm font-medium text-[#0C1A21]">I need care</span>
+                  <button
+                    type="button"
+                    aria-pressed={patientSelected}
+                    onClick={() => setRole("Patient")}
+                    className={`flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm transition-clinical ${
+                      patientSelected
+                        ? "border-[#0B5F73] bg-[#0B5F73] font-medium text-white shadow-xs"
+                        : "border-[#6F8A94] bg-white font-medium text-[#263840] hover:border-[#0B5F73] hover:text-[#0C1A21]"
+                    }`}
+                  >
+                    <PATIENT_ROLE.icon size={16} strokeWidth={1.6} />
+                    <span>{PATIENT_ROLE.label}</span>
+                  </button>
                 </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-sm font-medium text-[#0C1A21]">I provide a service</span>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {PROVIDER_ROLES.map((opt) => {
+                      const selected = role === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setRole(opt.value)}
+                          className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs sm:text-sm transition-clinical ${
+                            selected
+                              ? "border-[#0B5F73] bg-[#0B5F73] font-medium text-white shadow-xs"
+                              : "border-[#6F8A94] bg-white font-medium text-[#263840] hover:border-[#0B5F73] hover:text-[#0C1A21]"
+                          }`}
+                        >
+                          <opt.icon size={15} strokeWidth={1.6} className="shrink-0" />
+                          <span className="truncate">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <p className="text-xs font-medium text-[#465A63]">
+                  {selectedRoleOption.label}: {selectedRoleOption.description}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <label htmlFor="reg-first" className="block text-sm font-medium text-[#0C1A21]">
                     First name
                   </label>
@@ -151,12 +214,11 @@ const Register: React.FC = () => {
                       setFirstName(e.target.value);
                       if (error) setError(null);
                     }}
-                    placeholder="First name"
                     className="h-10 rounded-lg text-sm"
                     required
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <label htmlFor="reg-last" className="block text-sm font-medium text-[#0C1A21]">
                     Last name
                   </label>
@@ -170,7 +232,6 @@ const Register: React.FC = () => {
                       setLastName(e.target.value);
                       if (error) setError(null);
                     }}
-                    placeholder="Last name"
                     className="h-10 rounded-lg text-sm"
                     required
                   />
@@ -178,8 +239,8 @@ const Register: React.FC = () => {
               </div>
 
               {error && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
-                  <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-current" />
+                <div className="flex items-start gap-2.5 rounded-lg border border-[#B7CCD3] border-l-2 border-l-[#B42318] bg-[#F4F8F9] p-3 text-sm text-[#0C1A21]">
+                  <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-[#465A63]" />
                   <span>{error}</span>
                 </div>
               )}
@@ -270,8 +331,8 @@ const Register: React.FC = () => {
               </p>
 
               {error && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
-                  <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-current" />
+                <div className="flex items-start gap-2.5 rounded-lg border border-[#B7CCD3] border-l-2 border-l-[#B42318] bg-[#F4F8F9] p-3 text-sm text-[#0C1A21]">
+                  <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-[#465A63]" />
                   <span>{error}</span>
                 </div>
               )}
@@ -296,7 +357,7 @@ const Register: React.FC = () => {
                 >
                   {isLoading ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <AppSpinner className="mr-2" />
                       Creating account
                     </>
                   ) : (
@@ -308,12 +369,13 @@ const Register: React.FC = () => {
           )}
         </form>
 
-        <div className="flex items-center justify-between border-t border-[#B7CCD3] pt-3.5 text-sm text-[#465A63]">
+        <Link
+          to="/login"
+          className="flex items-center justify-between border-t border-[#B7CCD3] pt-3.5 text-sm text-[#465A63] hover:text-[#0C1A21] transition-clinical"
+        >
           <span>Already registered?</span>
-          <Link to="/login" className="font-medium text-[#0B5F73] hover:underline">
-            Sign in
-          </Link>
-        </div>
+          <span className="font-semibold text-[#0B5F73]">Sign in</span>
+        </Link>
       </div>
     </div>
   );

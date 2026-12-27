@@ -9,7 +9,6 @@ import {
   FileText,
   FlaskConical,
   Heart,
-  Loader2,
   MapPin,
   Phone,
   Shield,
@@ -17,6 +16,7 @@ import {
   Truck,
   User,
 } from "lucide-react";
+import { PageLoader } from "@/components/ui/AppSpinner";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "@/components/clinical/PageHeader";
@@ -71,11 +71,7 @@ const ProfilePage: React.FC = () => {
   );
 
   if (authLoading || !profile || !user) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   const initials = (profile.full_name || user.email || "U")

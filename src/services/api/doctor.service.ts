@@ -16,15 +16,16 @@ export const DoctorService = {
       doctorId
         ? supabase
             .from('consultations')
-            .select('*, patients(id, full_name)')
+            .select('id, patient_id, created_at, status, severity, symptoms, consultation_fee, patients(id, full_name)')
             .eq('doctor_id', doctorId)
             .eq('status', 'in_progress')
             .order('created_at', { ascending: false })
+            .limit(25)
         : Promise.resolve({ data: [] }),
 
       supabase
         .from('consultations')
-        .select('*, patients(id, full_name, blood_group, gender)')
+        .select('id, patient_id, created_at, status, severity, symptoms, consultation_fee, patients(id, full_name, blood_group, gender)')
         .in('status', ['awaiting_doctor', 'pending'])
         .order('created_at', { ascending: true })
         .limit(20),

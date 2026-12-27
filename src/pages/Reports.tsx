@@ -7,13 +7,13 @@ import {
   Activity,
   ArrowLeft,
   FlaskConical,
-  Loader2,
   type LucideIcon,
   Pill,
   Stethoscope,
   Store,
   Users,
 } from "lucide-react";
+import { PageLoader } from "@/components/ui/AppSpinner";
 import { PageHeader } from "@/components/clinical/PageHeader";
 import { EmptyState } from "@/components/clinical/EmptyState";
 import {
@@ -361,9 +361,7 @@ const Reports: React.FC = () => {
           </div>
 
           {loading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="animate-spin text-[#0B5F73]" size={24} />
-            </div>
+            <PageLoader />
           ) : (
             <ReportsRecordTabs
               activeTab={activeTab}

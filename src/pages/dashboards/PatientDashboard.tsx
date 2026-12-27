@@ -14,7 +14,6 @@ import {
   Calendar,
   Droplets,
   FileText,
-  Loader2,
   MapPin,
   MessageSquare,
   Pill,
@@ -22,6 +21,7 @@ import {
   Thermometer,
   Video,
 } from 'lucide-react';
+import { AppSpinner, PageLoader } from '@/components/ui/AppSpinner';
 import { PageHeader } from '@/components/clinical/PageHeader';
 import { MetricTile } from '@/components/clinical/MetricTile';
 import { StatusBadge } from '@/components/clinical/StatusBadge';
@@ -171,16 +171,12 @@ const PatientDashboard: React.FC = () => {
 
   const pathways = [
     { title: 'AI triage', desc: 'Screen symptoms before joining the doctor queue', icon: MessageSquare, path: '/chat' },
-    { title: 'Prescriptions', desc: 'Choose neighborhood pharmacies and track pickups', icon: Pill, path: '/prescriptions' },
+    { title: 'Prescriptions', desc: 'Choose neighbourhood pharmacies and track pickups', icon: Pill, path: '/prescriptions' },
     { title: 'Care kiosks', desc: 'Locate physical kiosk stations across states', icon: MapPin, path: '/find-kiosk' },
   ];
 
   if (authLoading || (queryLoading && !dashboardData) || !profile) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={28} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -197,7 +193,7 @@ const PatientDashboard: React.FC = () => {
             </Button>
             <Button size="sm" disabled={consultationInProgress} onClick={() => void handleStartConsultation()}>
               {consultationInProgress ? (
-                <Loader2 size={15} className="mr-1.5 animate-spin" />
+                <AppSpinner className="mr-1.5" />
               ) : (
                 <Video size={15} strokeWidth={1.6} className="mr-1.5" />
               )}
@@ -280,7 +276,7 @@ const PatientDashboard: React.FC = () => {
                   />
                 </div>
                 <Button type="submit" disabled={submittingVitals} className="h-10">
-                  {submittingVitals ? <Loader2 size={14} className="animate-spin" /> : (
+                  {submittingVitals ? <AppSpinner /> : (
                     <>Save readings <Send size={14} className="ml-1.5" strokeWidth={1.6} /></>
                   )}
                 </Button>

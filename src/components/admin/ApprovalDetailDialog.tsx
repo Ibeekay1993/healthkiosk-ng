@@ -1,6 +1,7 @@
 import React from 'react';
-import { Check, Loader2, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AppSpinner } from '@/components/ui/AppSpinner';
 import {
   Dialog,
   DialogContent,
@@ -129,7 +130,7 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
                 ))}
             </div>
           ) : (
-            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+            <div className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3 text-xs text-[#263840]">
               No partner-specific metadata found for this account yet.
             </div>
           )}
@@ -142,7 +143,7 @@ export const ApprovalDetailDialog: React.FC<ApprovalDetailDialogProps> = ({
             disabled={actionLoadingId === item.id || (documentsAvailable && !docsComplete)}
           >
             {actionLoadingId === item.id ? (
-              <Loader2 size={14} className="mr-1.5 animate-spin" />
+              <AppSpinner className="mr-1.5" />
             ) : (
               <Check size={14} className="mr-1.5" />
             )}

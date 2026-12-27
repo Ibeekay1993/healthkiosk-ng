@@ -157,7 +157,11 @@ async function handleSupabaseProxy(request: Request, url: URL): Promise<Response
   }
 
   const cors = buildCorsHeaders(request);
-  const finalHeaders = applyHeaders(cleanHeaders, cors);
+  const finalHeaders = applyHeaders(cleanHeaders, {
+    ...cors,
+    "Cache-Control": "private, no-store, no-cache, must-revalidate",
+    "Cross-Origin-Resource-Policy": "same-origin",
+  });
 
   return new Response(upstreamResponse.body, {
     status: upstreamResponse.status,

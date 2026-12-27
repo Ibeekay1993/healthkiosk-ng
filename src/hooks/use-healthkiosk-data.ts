@@ -77,7 +77,11 @@ export function useAdminOverviewData() {
           .order('created_at', { ascending: false })
           .limit(5),
         supabase.from('kiosk_partners').select('id', { count: 'exact', head: true }),
-        supabase.from('transactions').select('amount'),
+        supabase
+          .from('transactions')
+          .select('amount')
+          .order('created_at', { ascending: false })
+          .limit(500),
         supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'Patient'),
         supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'Doctor'),
         supabase.from('profiles').select('id', { count: 'exact', head: true }).in('role', ['Pharmacy Partner', 'Laboratory Partner']),
@@ -126,10 +130,11 @@ export function usePharmacyDashboardData(userId: string | undefined) {
         vendorId
           ? supabase
               .from('orders')
-              .select('*, prescriptions(id, medication_list, notes, doctors(full_name)), patients(id, full_name, phone, address)')
+              .select('id, status, total_amount, delivery_type, delivery_address, created_at, prescriptions(id, medication_list, notes, doctors(full_name)), patients(id, full_name, phone, address)')
               .eq('vendor_id', vendorId)
               .in('status', ['pending', 'confirmed'])
               .order('created_at', { ascending: false })
+              .limit(50)
           : Promise.resolve({ data: [] }),
 
         vendorId
@@ -148,7 +153,7 @@ export function usePharmacyDashboardData(userId: string | undefined) {
 
         supabase
           .from('transactions')
-          .select('*')
+          .select('id, amount, type, source, status, created_at')
           .eq('user_id', userId)
           .order('created_at', { ascending: false })
           .limit(8),
@@ -203,7 +208,7 @@ export function useLabDashboardData(userId: string | undefined) {
           : Promise.resolve({ count: 0 }),
 
         supabase.from('wallets').select('balance').eq('user_id', userId).maybeSingle(),
-        supabase.from('transactions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(8),
+        supabase.from('transactions').select('id, amount, type, source, status, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(8),
       ]);
 
       return {
@@ -234,7 +239,7 @@ export function useKioskDashboardData(userId: string | undefined) {
           .eq('user_id', userId)
           .maybeSingle(),
         supabase.from('wallets').select('balance').eq('user_id', userId).maybeSingle(),
-        supabase.from('transactions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(8),
+        supabase.from('transactions').select('id, amount, type, source, status, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(8),
         supabase.from('vitals').select('id', { count: 'exact', head: true }).eq('recorded_by', userId),
         supabase
           .from('vitals')

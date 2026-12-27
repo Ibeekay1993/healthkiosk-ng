@@ -4,7 +4,6 @@ import { ArrowLeft, Check, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/clinical/PageHeader';
-import { StatusBadge } from '@/components/clinical/StatusBadge';
 
 const Subscription: React.FC = () => {
   const navigate = useNavigate();
@@ -33,7 +32,6 @@ const Subscription: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-[#0C1A21]">Standard patient access</h2>
-            <StatusBadge tone="active" label="Included" />
           </div>
 
           <div className="flex items-baseline gap-2">

@@ -1,6 +1,7 @@
 import React from "react";
-import { AlertCircle, ArrowRight, ChevronLeft, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppSpinner } from "@/components/ui/AppSpinner";
 import { getVerificationRequirements } from "@/lib/verification-documents";
 import type { OnboardingUploadedDoc } from "@/services/api/onboarding.service";
 
@@ -50,7 +51,7 @@ export const NavButtons = ({
     )}
     {isLastStep ? (
       <Button type="button" onClick={onFinish} disabled={isSaving} className="h-10 flex-[2]">
-        {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Complete setup"}
+        {isSaving ? <AppSpinner /> : "Complete setup"}
       </Button>
     ) : (
       <Button type="button" onClick={onNext} className={`h-10 ${step > 1 ? "flex-[2]" : "w-full"}`}>
