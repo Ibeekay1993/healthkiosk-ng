@@ -94,7 +94,13 @@ const Appointments: React.FC = () => {
 
   const specialtyMatches = useMemo(() => {
     const spec = (selectedSpecialty || "General Physician").trim().toLowerCase();
-    return doctors.filter((d) => d.specialization.trim().toLowerCase() === spec);
+    return doctors.filter((d) => {
+      const docSpec = d.specialization.trim().toLowerCase();
+      if (spec === "general physician" && (docSpec === "general physician" || docSpec === "general doctor")) {
+        return true;
+      }
+      return docSpec === spec;
+    });
   }, [doctors, selectedSpecialty]);
 
   const hasExactSpecialtyMatch = specialtyMatches.length > 0;
@@ -113,7 +119,7 @@ const Appointments: React.FC = () => {
         userId: user.id,
         fallbackFullName: profile?.full_name || user.email?.split("@")[0] || "Patient",
         doctorId: selectedDoctor,
-        doctorName: selectedDoctorDetails?.name || "Assigned physician",
+        doctorName: selectedDoctorDetails?.name || "Assigned doctor",
         appointmentDate: selectedDate,
         appointmentTime: selectedTime,
       });
@@ -190,7 +196,7 @@ const Appointments: React.FC = () => {
               <span className="font-medium">{selectedSpecialty}</span>
             </div>
             <div className="flex justify-between px-4 py-2.5">
-              <span className="text-muted-foreground">Physician</span>
+              <span className="text-muted-foreground">Doctor</span>
               <span className="font-medium">{selectedDoctorDetails?.name}</span>
             </div>
             <div className="flex justify-between px-4 py-2.5">

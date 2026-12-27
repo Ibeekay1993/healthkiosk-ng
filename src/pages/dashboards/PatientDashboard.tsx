@@ -170,7 +170,7 @@ const PatientDashboard: React.FC = () => {
   };
 
   const pathways = [
-    { title: 'AI triage', desc: 'Screen symptoms before joining the physician queue', icon: MessageSquare, path: '/chat' },
+    { title: 'AI triage', desc: 'Screen symptoms before joining the doctor queue', icon: MessageSquare, path: '/chat' },
     { title: 'Prescriptions', desc: 'Choose neighborhood pharmacies and track pickups', icon: Pill, path: '/prescriptions' },
     { title: 'Care kiosks', desc: 'Locate physical kiosk stations across states', icon: MapPin, path: '/find-kiosk' },
   ];
@@ -335,7 +335,7 @@ const PatientDashboard: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="text-sm font-medium text-[#0C1A21]">
-                            {app.doctor_name || 'Assigned physician'}
+                            {app.doctor_name || 'Assigned doctor'}
                           </p>
                           <p className="mt-0.5 font-mono text-sm font-medium text-[#465A63]">
                             {app.appointment_date} · {app.appointment_time || 'Scheduled'}

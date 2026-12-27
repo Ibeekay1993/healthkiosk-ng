@@ -56,7 +56,7 @@ export function ConsultationChatPanel({
                 ? "Encrypted clinical messaging and session record"
                 : stage === "live-chat" && doctorInfo
                   ? doctorInfo.specialty || "General practitioner"
-                  : "Triage intake and verified Nigerian physician queue"}
+                  : "Triage intake and verified Nigerian doctor queue"}
             </p>
           </div>
         </div>
@@ -139,7 +139,7 @@ export function ConsultationChatPanel({
                 : stage === "ai-triage"
                   ? "Describe your symptoms"
                   : stage === "doctor-assigned"
-                    ? "Add notes while waiting for your physician"
+                    ? "Add notes while waiting for your doctor"
                     : `Message Dr. ${doctorInfo?.name || "your doctor"}`
             }
             disabled={isLoading || stage === "consultation-ended"}
@@ -157,9 +157,9 @@ export function ConsultationChatPanel({
         </div>
         <p className="mt-2 text-center text-xs text-muted-foreground">
           {stage === "ai-triage"
-            ? "Triage gathers intake notes before connecting you to a licensed physician."
+            ? "Triage gathers intake notes before connecting you to a verified doctor."
             : stage === "doctor-assigned"
-              ? "Queued for clinician review. Verified doctors see your intake immediately."
+              ? "Queued for doctor review. Verified doctors see your intake immediately."
               : "Encrypted session. Messages synchronize in real time."}
         </p>
       </div>

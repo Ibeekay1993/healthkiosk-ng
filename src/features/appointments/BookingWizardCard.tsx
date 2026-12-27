@@ -130,10 +130,10 @@ export function BookingWizardCard({
                 {selectedSpecialty ? (
                   <div className="flex items-center gap-2">
                     {React.createElement(
-                      SPECIALIZATIONS.find((s) => s.name === selectedSpecialty)?.icon || Stethoscope,
+                      SPECIALIZATIONS.find((s) => s.id === selectedSpecialty || s.name === selectedSpecialty)?.icon || Stethoscope,
                       { size: 16, strokeWidth: 1.5, className: "text-[#465A63]" },
                     )}
-                    <span>{selectedSpecialty}</span>
+                    <span>{SPECIALIZATIONS.find((s) => s.id === selectedSpecialty)?.name || selectedSpecialty}</span>
                   </div>
                 ) : (
                   <span className="text-muted-foreground">Select clinical specialty</span>
@@ -141,7 +141,7 @@ export function BookingWizardCard({
               </SelectTrigger>
               <SelectContent>
                 {SPECIALIZATIONS.map((spec) => (
-                  <SelectItem key={spec.id} value={spec.name}>
+                  <SelectItem key={spec.id} value={spec.id}>
                     <div className="flex items-center gap-2">
                       <spec.icon size={16} strokeWidth={1.5} className="text-[#465A63]" />
                       <span>{spec.name}</span>
@@ -161,20 +161,20 @@ export function BookingWizardCard({
           <div className="space-y-5">
             <h2 className="flex items-center gap-2 text-base font-medium text-[#0C1A21]">
               <User size={16} strokeWidth={1.5} className="text-[#465A63]" />
-              Step 2: Physician &amp; slot
+              Step 2: Doctor &amp; slot
             </h2>
 
             {!hasExactSpecialtyMatch && availableDoctors.length > 0 && (
               <p className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-2 text-sm text-[#263840]">
-                No verified {selectedSpecialty || "specialty"} physician is listed right now — showing all available verified physicians.
+                No verified {selectedSpecialty === "General Physician" ? "General Doctor" : selectedSpecialty || "specialty"} specialist is listed right now — showing all available verified doctors.
               </p>
             )}
 
             {availableDoctors.length === 0 ? (
               <div className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-4 text-sm text-[#263840]">
-                <p className="font-medium text-[#0C1A21]">No verified physicians are currently published</p>
+                <p className="font-medium text-[#0C1A21]">No verified doctors are currently listed</p>
                 <p className="mt-1">
-                  Start live triage intake so our physician queue can review your case and assign a verified clinician.
+                  Start live triage intake so our medical queue can review your case and assign a verified doctor.
                 </p>
                 <Button
                   size="sm"
@@ -263,10 +263,12 @@ export function BookingWizardCard({
             <div className="divide-y divide-border rounded-lg border border-border bg-background/60 text-sm">
               <div className="flex justify-between px-4 py-3">
                 <span className="text-muted-foreground">Specialty</span>
-                <span className="font-medium text-foreground">{selectedSpecialty}</span>
+                <span className="font-medium text-foreground">
+                  {selectedSpecialty === "General Physician" ? "General Doctor" : selectedSpecialty}
+                </span>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <span className="text-muted-foreground">Physician</span>
+                <span className="text-muted-foreground">Doctor</span>
                 <span className="font-medium text-foreground">{selectedDoctorDetails?.name}</span>
               </div>
               <div className="flex justify-between px-4 py-3">

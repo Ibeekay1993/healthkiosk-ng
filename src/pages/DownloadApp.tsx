@@ -11,7 +11,6 @@ import {
   PlusSquare,
   RefreshCw,
   Share,
-  Shield,
   Smartphone,
   Stethoscope,
   Truck,
@@ -36,7 +35,6 @@ const SUPPORTED_ROLES = [
   { role: "Laboratory Partner", desc: "Diagnostic requests, lab result uploads, and payout tracking", icon: FlaskConical },
   { role: "Health Kiosk Partner", desc: "Walk-in vitals intake, station availability, and settlement ledger", icon: Briefcase },
   { role: "Delivery Rider", desc: "Pharmacy pickup dispatch queue, transit status updates, and wallet", icon: Truck },
-  { role: "Admin", desc: "Credential review, user directory, financials, settings, and security logs", icon: Shield },
 ];
 
 const DownloadApp: React.FC = () => {
@@ -112,7 +110,7 @@ const DownloadApp: React.FC = () => {
 
       <PageHeader
         title="Install HealthKiosk NG"
-        description="Install once on Android, iPhone, iPad, or desktop stations. All seven care roles stay synchronized automatically."
+        description="Install once on Android, iPhone, iPad, or desktop stations. All six care roles stay synchronized automatically."
       />
 
       {/* Platform Switcher */}
@@ -280,7 +278,7 @@ const DownloadApp: React.FC = () => {
           <CardContent className="space-y-4 p-6">
             <h2 className="text-lg font-medium text-[#0C1A21]">Desktop and Kiosk station install</h2>
             <p className="max-w-2xl text-sm leading-relaxed text-[#263840]">
-              Physicians, pharmacies, laboratories, administrators, and kiosk stations on Chrome or Microsoft Edge can install HealthKiosk NG as a dedicated desktop window.
+              Doctors, pharmacies, laboratories, and kiosk stations on Chrome or Microsoft Edge can install HealthKiosk NG as a dedicated desktop window.
             </p>
             {canInstallPwa ? (
               <Button onClick={() => void handlePwaInstall()} className="h-10 rounded-lg bg-[#0B5F73] text-sm font-medium text-white hover:bg-[#094D5E]">

@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { ArrowRight, Check, Clock, Download, Lock, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowRight, Clock, Download, Lock, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,12 +13,12 @@ const CARE_FLOW_STEPS = [
   {
     code: "01",
     title: "Structured intake",
-    description: "Record vital signs and describe symptoms before entering a live physician queue.",
+    description: "Record vital signs and describe symptoms before joining the doctor queue.",
   },
   {
     code: "02",
-    title: "Physician consultation",
-    description: "Consult licensed Nigerian doctors by encrypted chat or video with shared session records.",
+    title: "Doctor consultation",
+    description: "Talk with a verified Nigerian doctor by encrypted chat or video with shared clinic notes.",
   },
   {
     code: "03",
@@ -30,7 +30,7 @@ const CARE_FLOW_STEPS = [
 const SECURITY_PILLARS = [
   {
     title: "Credentialed clinicians",
-    description: "Doctors, pharmacies, diagnostics labs, kiosks, and riders complete document review before activation.",
+    description: "Doctors, pharmacies, diagnostic labs, kiosks, and riders complete licence and document checks before approval.",
     icon: ShieldCheck,
   },
   {
@@ -40,12 +40,12 @@ const SECURITY_PILLARS = [
   },
   {
     title: "Continuous care ledger",
-    description: "Consult notes, prescriptions, lab orders, and kiosk vitals remain linked under one record trail.",
+    description: "Consult notes, prescriptions, lab orders, and kiosk vitals remain linked under one patient record.",
     icon: Clock,
   },
   {
     title: "Web, Android, and iOS",
-    description: "Run all seven operational roles from Chrome, Safari Home Screen, or the Android APK.",
+    description: "Run all six operational roles from Chrome, Safari Home Screen, or the Android app.",
     icon: Smartphone,
   },
 ];
@@ -64,19 +64,19 @@ const Home: React.FC = () => {
 
   return (
     <div className="bg-[#F4F8F9] text-[#263840]">
-      {/* Hero Section: compact asymmetric split with high-contrast Care Record preview */}
-      <section className="border-b border-[#B7CCD3] bg-[#F4F8F9]">
+      {/* Dark teal hero band for clear visual weight and contrast */}
+      <section className="border-b border-[#083C47] bg-[#0B4F5E] text-white">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 py-8 sm:px-6 md:py-11 lg:grid-cols-12 lg:gap-10 lg:px-8">
-          <div className="space-y-4 lg:col-span-6">
+          <div className="space-y-5 lg:col-span-6">
             <div className="space-y-3">
-              <p className="font-mono text-sm font-medium text-[#465A63]">
-                Nigeria telehealth &amp; neighborhood care network
+              <p className="text-sm font-medium text-[#CFE6EC]">
+                Nigeria telehealth and neighborhood care network
               </p>
-              <h1 className="text-[32px] font-medium leading-[1.08] tracking-[-0.02em] text-[#0C1A21] sm:text-[40px] lg:text-[44px]">
-                Clinical care and local health access across Nigeria
+              <h1 className="text-[32px] font-medium leading-[1.08] tracking-[-0.02em] text-white sm:text-[40px] lg:text-[44px]">
+                See a Nigerian doctor, near you or online
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-[#263840]">
-                Connect patients with verified Nigerian physicians while coordinating prescriptions, diagnostic labs, physical health kiosks, and dispatch riders in one record workflow.
+              <p className="max-w-xl text-base leading-relaxed text-[#E4F2F5]">
+                Check your vitals at a kiosk, talk to a verified doctor, and get your prescriptions and lab tests arranged.
               </p>
             </div>
 
@@ -84,7 +84,7 @@ const Home: React.FC = () => {
               <Button
                 size="default"
                 onClick={() => navigate("/register", { state: { role: "Patient" } })}
-                className="h-10 rounded-lg bg-[#0B5F73] px-5 text-sm font-medium text-white hover:bg-[#094e5e]"
+                className="h-10 rounded-lg bg-white px-5 text-sm font-medium text-[#0B4F5E] hover:bg-[#DDECEF]"
               >
                 Get started
                 <ArrowRight className="ml-2 h-4 w-4" strokeWidth={1.6} />
@@ -93,7 +93,7 @@ const Home: React.FC = () => {
                 size="default"
                 variant="outline"
                 onClick={() => navigate("/login")}
-                className="h-10 rounded-lg border-[#B7CCD3] bg-white px-5 text-sm font-medium text-[#0B5F73] hover:bg-[#DDECEF]/60"
+                className="h-10 rounded-lg border-white/40 bg-transparent px-5 text-sm font-medium text-white hover:bg-white/10 hover:text-white"
               >
                 Sign in
               </Button>
@@ -102,67 +102,24 @@ const Home: React.FC = () => {
             <div>
               <Link
                 to="/download"
-                className="inline-flex items-center gap-2 text-sm font-medium text-[#0B5F73] hover:underline transition-clinical"
+                className="inline-flex items-center gap-2 text-sm font-medium text-[#E4F2F5] hover:text-white hover:underline transition-clinical"
               >
-                <Download size={15} strokeWidth={1.6} className="text-[#0B5F73]" />
-                <span>Install Android APK or iOS Web App for all roles</span>
+                <Download size={15} strokeWidth={1.6} className="text-current" />
+                <span>Install Android app or iPhone Web App for all roles</span>
               </Link>
             </div>
           </div>
 
-          {/* Right-hand panel */}
           <div className="lg:col-span-6">
-            <div className="rounded-2xl border border-[#B7CCD3] bg-[#DDECEF] p-3.5 sm:p-4">
-              <div className="overflow-hidden rounded-xl border border-[#B7CCD3] bg-white shadow-[0_6px_20px_rgba(12,26,33,0.06)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#B7CCD3] px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono text-sm font-medium text-[#0C1A21]">Workflow preview</span>
-                    <span className="text-sm font-medium text-[#465A63]">Triage &amp; physician consult</span>
-                  </div>
-                  <StatusBadge tone="active" label="Physician connected" />
-                </div>
-
-                <div className="space-y-3 p-4">
-                  <div className="grid grid-cols-1 divide-y divide-[#B7CCD3] rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                    <div className="p-3">
-                      <p className="text-sm font-medium text-[#465A63]">Blood pressure</p>
-                      <p className="mt-0.5 font-mono text-base font-medium tabular-nums text-[#0C1A21]">
-                        118/76 <span className="text-sm font-medium text-[#465A63]">mmHg</span>
-                      </p>
-                    </div>
-                    <div className="p-3">
-                      <p className="text-sm font-medium text-[#465A63]">Temperature</p>
-                      <p className="mt-0.5 font-mono text-base font-medium tabular-nums text-[#0C1A21]">
-                        37.2 <span className="text-sm font-medium text-[#465A63]">&deg;C</span>
-                      </p>
-                    </div>
-                    <div className="p-3">
-                      <p className="text-sm font-medium text-[#465A63]">SpO2</p>
-                      <p className="mt-0.5 font-mono text-base font-medium tabular-nums text-[#0C1A21]">
-                        98 <span className="text-sm font-medium text-[#465A63]">%</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 rounded-lg border border-[#B7CCD3] bg-white p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span className="font-medium text-[#0C1A21]">Attending physician</span>
-                      <span className="font-mono text-sm font-medium text-[#465A63]">Verified Clinical Network</span>
-                    </div>
-                    <p className="text-sm leading-relaxed text-[#263840]">
-                      Structured vitals, clinical triage summary, diagnostic lab orders, and oral prescriptions route directly to patient records.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#B7CCD3] pt-3 text-sm">
-                    <div className="flex items-center gap-2 font-medium text-[#263840]">
-                      <Check size={16} strokeWidth={1.5} className="text-[#465A63]" />
-                      <span>Rx routed to verified pharmacy</span>
-                    </div>
-                    <span className="font-mono text-sm font-medium text-[#465A63]">Standard escrow settlement</span>
-                  </div>
-                </div>
-              </div>
+            <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#083D49] p-2.5 shadow-[0_14px_36px_rgba(6,28,34,0.32)]">
+              <img
+                src="/images/hero-consultation.jpg"
+                alt="Nigerian doctor consulting with a patient at a clinic desk beside a blood pressure monitor"
+                className="aspect-[4/3] w-full rounded-xl object-cover"
+              />
+              <p className="px-2 pt-2.5 pb-0.5 text-sm font-medium text-[#D6ECF0]">
+                Clinic and neighborhood kiosk care connected to your medical record
+              </p>
             </div>
           </div>
         </div>
@@ -246,7 +203,7 @@ const Home: React.FC = () => {
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {CARE_FLOW_STEPS.map((step) => (
               <div key={step.code} className="space-y-2 rounded-xl border border-[#B7CCD3] bg-[#F4F8F9] p-5">
-                <span className="font-mono text-sm font-medium text-[#0B5F73]">{step.code}</span>
+                <span className="text-sm font-semibold text-[#0B5F73]">{step.code}</span>
                 <h3 className="text-base font-medium text-[#0C1A21]">{step.title}</h3>
                 <p className="text-sm leading-relaxed text-[#263840]">{step.description}</p>
               </div>
@@ -262,7 +219,7 @@ const Home: React.FC = () => {
             Built for clinical reliability
           </h2>
           <p className="mt-1 text-sm text-[#263840]">
-            Security controls, verification gates, and low-bandwidth optimization across mobile and desktop.
+            Security controls, licence checks, and low-bandwidth performance across mobile and desktop.
           </p>
         </div>
 
@@ -290,7 +247,7 @@ const Home: React.FC = () => {
             <Link to="/download" className="hover:text-[#0B5F73] transition-clinical">Mobile app</Link>
             <Link to="/privacy" className="hover:text-[#0B5F73] transition-clinical">Privacy policy</Link>
             <Link to="/terms" className="hover:text-[#0B5F73] transition-clinical">Terms</Link>
-            <a href="tel:08081438128" className="font-mono hover:text-[#0B5F73] transition-clinical">
+            <a href="tel:08081438128" className="hover:text-[#0B5F73] transition-clinical">
               Helpline 0808 143 8128
             </a>
             <span>&copy; {new Date().getFullYear()} HealthKiosk NG</span>

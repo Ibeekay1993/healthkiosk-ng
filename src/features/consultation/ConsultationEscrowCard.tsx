@@ -29,7 +29,7 @@ export function ConsultationEscrowCard({
           </div>
           <h3 className="text-lg font-medium text-[#0C1A21]">Confirm consultation completion</h3>
           <p className="max-w-xl text-sm text-[#263840]">
-            Physician marked this session complete. Confirm to release{" "}
+            Doctor marked this session complete. Confirm to release{" "}
             {consultationFee != null ? (
               <span className="font-mono font-medium tabular-nums text-[#0C1A21]">
                 NGN {consultationFee.toLocaleString()}

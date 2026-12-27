@@ -56,7 +56,7 @@ export function ReportsRecordTabs({
             title="No consultations recorded"
             description={
               isClinicianOrPartner
-                ? "No triage or physician sessions logged for this patient yet."
+                ? "No triage or doctor sessions logged for this patient yet."
                 : "Start a triage session or consult a doctor to record medical notes."
             }
             actionLabel={!isClinicianOrPartner ? "Start consultation" : undefined}

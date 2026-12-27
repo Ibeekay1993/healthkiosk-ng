@@ -216,7 +216,7 @@ const ChatPage: React.FC = () => {
           <div>
             <h1 className="text-base font-medium text-foreground">AI symptom check</h1>
             <p className="text-xs text-muted-foreground">
-              Describe symptoms first, then escalate to a licensed physician when ready.
+              Describe symptoms first, then escalate to a verified doctor when ready.
             </p>
           </div>
           {!escalated && (
@@ -270,7 +270,7 @@ const ChatPage: React.FC = () => {
         {escalated ? (
           <div className="space-y-3 border-t border-emerald-200 bg-emerald-50/70 p-4 text-center">
             <p className="text-sm font-medium text-emerald-950">
-              Your intake is queued for an available physician.
+              Your intake is queued for an available doctor.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <Button

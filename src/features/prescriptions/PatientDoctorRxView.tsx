@@ -80,7 +80,7 @@ export function PatientDoctorRxView({
           {renderList(
             activeList,
             "No active prescriptions",
-            "Issued medication orders appear here as soon as a physician signs them.",
+            "Issued medication orders appear here as soon as a doctor signs them.",
           )}
         </TabsContent>
         <TabsContent value="completed" className="space-y-4">

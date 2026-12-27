@@ -164,7 +164,7 @@ const DoctorWallet: React.FC = () => {
         <MetricTile
           label="Awaiting patient confirmation"
           value={pendingConsultations.length}
-          hint="Escrowed sessions completed by physician"
+          hint="Escrowed sessions completed by doctor"
           icon={Clock}
         />
         <MetricTile

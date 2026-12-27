@@ -174,7 +174,7 @@ export function OnboardingRoleSteps({
           <Stethoscope size={16} strokeWidth={1.5} className="text-[#465A63]" /> Practitioner credentials
         </h2>
         <FormField label="Specialization" error={errors.specialization}>
-          <CustomSelect options={DOCTOR_SPECIALTIES.map((s) => ({ value: s, label: s }))} value={formData.specialization || ""} onChange={(val) => onSelectChange("specialization", val)} error={!!errors.specialization} />
+          <CustomSelect options={DOCTOR_SPECIALTIES.map((s) => ({ value: s, label: s === "General Physician" ? "General Doctor" : s }))} value={formData.specialization || ""} onChange={(val) => onSelectChange("specialization", val)} error={!!errors.specialization} />
         </FormField>
         <FormField label="MDCN license number" error={errors.medical_license}>
           <input name="medical_license" placeholder="MDCN/XXXX/XXXX" value={formData.medical_license || ""} onChange={onChange} className={fieldClass(!!errors.medical_license)} />

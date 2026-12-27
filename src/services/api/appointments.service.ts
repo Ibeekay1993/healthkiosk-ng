@@ -53,10 +53,10 @@ export const AppointmentsService = {
     const doctors: DoctorOption[] = (verifiedDocs || []).map((d) => ({
       id: d.id,
       name: d.full_name,
-      specialization: d.specialization || "General Physician",
+      specialization: d.specialization === "General Physician" ? "General Doctor" : d.specialization || "General Doctor",
       experienceLabel: d.years_of_experience
         ? `${d.years_of_experience} yrs exp`
-        : "Licensed physician",
+        : "Verified doctor",
     }));
 
     return { upcomingAppointments, doctors };

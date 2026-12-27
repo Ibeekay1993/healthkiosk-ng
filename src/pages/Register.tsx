@@ -5,8 +5,12 @@ import type { UserRole } from "@/types";
 import { isSelfRegistrableRole } from "@/lib/roles";
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Briefcase,
   Building2,
+  Eye,
+  EyeOff,
   FlaskConical,
   Loader2,
   Stethoscope,
@@ -30,10 +34,13 @@ const Register: React.FC = () => {
   const { register } = useAuth();
   const location = useLocation();
 
+  const [step, setStep] = useState<1 | 2>(1);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
   const initialRole = location.state?.role;
   const [role, setRole] = useState<UserRole>(
     typeof initialRole === "string" && isSelfRegistrableRole(initialRole) ? initialRole : "Patient"
@@ -47,12 +54,28 @@ const Register: React.FC = () => {
     }
   }, [location.state]);
 
+  const selectedRoleOption = ROLE_OPTIONS.find((item) => item.value === role) || ROLE_OPTIONS[0];
+
+  const handleNextStep = () => {
+    if (!firstName.trim() || !lastName.trim()) {
+      setError("Enter both your first name and last name to continue.");
+      return;
+    }
+    setError(null);
+    setStep(2);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step === 1) {
+      handleNextStep();
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
-      await register(firstName, lastName, email, password, role);
+      await register(firstName.trim(), lastName.trim(), email.trim(), password, role);
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "An unexpected error occurred during registration.";
@@ -62,16 +85,16 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen w-full items-start justify-center bg-[#E6F0F2] px-4 py-6 text-[#263840] sm:items-center sm:p-6">
-      <div className="w-full max-w-[520px] space-y-5 rounded-2xl border border-[#B7CCD3] bg-white p-6 shadow-[0_8px_24px_rgba(12,26,33,0.10)] sm:p-8">
+    <div className="flex min-h-dvh w-full items-center justify-center bg-[#E6F0F2] px-4 py-4 text-[#263840]">
+      <div className="w-full max-w-[500px] space-y-4 rounded-2xl border border-[#B7CCD3] bg-white p-5 shadow-[0_8px_24px_rgba(12,26,33,0.10)] sm:p-6">
         <div className="flex items-center justify-between gap-2">
           <Link to="/" className="flex items-center gap-2 text-[#0C1A21] hover:text-[#0B5F73] transition-clinical">
             <HealthKioskMark className="h-5 w-5" />
             <span className="text-sm font-medium">HealthKiosk NG</span>
           </Link>
-          <Link to="/login" className="text-sm font-medium text-[#0B5F73] hover:underline">
-            Sign in
-          </Link>
+          <span className="text-sm font-medium text-[#465A63]">
+            Step {step} of 2
+          </span>
         </div>
 
         <div className="space-y-1">
@@ -79,142 +102,213 @@ const Register: React.FC = () => {
             Create an account
           </h1>
           <p className="text-sm text-[#465A63]">
-            Select your role to start onboarding.
+            {step === 1
+              ? "Choose your role and enter your name."
+              : `Step 2: Account details for ${selectedRoleOption.label}`}
           </p>
         </div>
 
         <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <span className="block text-sm font-medium text-[#0C1A21]">Account role</span>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {ROLE_OPTIONS.map((opt) => {
-                const selected = role === opt.value;
-                return (
+          {step === 1 ? (
+            <>
+              <div className="space-y-2">
+                <span className="block text-sm font-medium text-[#0C1A21]">Account role</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {ROLE_OPTIONS.map((opt) => {
+                    const selected = role === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setRole(opt.value)}
+                        className={`flex items-center justify-center gap-2 rounded-lg border px-2.5 py-2.5 text-sm transition-clinical ${
+                          selected
+                            ? "border-[#0B5F73] bg-[#0B5F73] font-medium text-white shadow-xs"
+                            : "border-[#6F8A94] bg-white font-medium text-[#263840] hover:border-[#0B5F73] hover:text-[#0C1A21]"
+                        }`}
+                      >
+                        <opt.icon size={16} strokeWidth={1.6} />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1.5">
+                  <label htmlFor="reg-first" className="block text-sm font-medium text-[#0C1A21]">
+                    First name
+                  </label>
+                  <Input
+                    id="reg-first"
+                    name="given-name"
+                    type="text"
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(e) => {
+                      setFirstName(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="First name"
+                    className="h-10 rounded-lg text-sm"
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="reg-last" className="block text-sm font-medium text-[#0C1A21]">
+                    Last name
+                  </label>
+                  <Input
+                    id="reg-last"
+                    name="family-name"
+                    type="text"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(e) => {
+                      setLastName(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="Last name"
+                    className="h-10 rounded-lg text-sm"
+                    required
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                  <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-current" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <Button
+                type="button"
+                onClick={handleNextStep}
+                className="h-10 w-full rounded-lg bg-[#0B5F73] text-sm font-medium text-white hover:bg-[#094e5e]"
+              >
+                Next
+                <ArrowRight className="ml-2 h-4 w-4" strokeWidth={1.6} />
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-2 text-sm">
+                <div className="flex items-center gap-2 font-medium text-[#0C1A21]">
+                  <selectedRoleOption.icon size={15} strokeWidth={1.6} className="text-[#0B5F73]" />
+                  <span>{firstName.trim()} {lastName.trim()} · {selectedRoleOption.label}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setStep(1);
+                  }}
+                  className="font-medium text-[#0B5F73] hover:underline"
+                >
+                  Change
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="reg-email" className="block text-sm font-medium text-[#0C1A21]">
+                  Email address
+                </label>
+                <Input
+                  id="reg-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="h-10 rounded-lg text-sm"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="reg-password" className="block text-sm font-medium text-[#0C1A21]">
+                  Password
+                </label>
+                <div className="relative">
+                  <Input
+                    id="reg-password"
+                    name="new-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password (8+ characters)"
+                    className="h-10 rounded-lg pr-10 text-sm"
+                    required
+                  />
                   <button
-                    key={opt.value}
                     type="button"
-                    aria-pressed={selected}
-                    onClick={() => setRole(opt.value)}
-                    className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-center transition-clinical ${
-                      selected
-                        ? "border-[#0B5F73] bg-[#0B5F73] font-medium text-white shadow-xs"
-                        : "border-[#6F8A94] bg-white text-[#263840] hover:border-[#0B5F73] hover:text-[#0C1A21]"
-                    }`}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    tabIndex={-1}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-[#465A63] hover:text-[#0C1A21]"
                   >
-                    <opt.icon size={16} strokeWidth={1.6} />
-                    <span className="text-xs leading-none">{opt.label}</span>
+                    {showPassword ? <EyeOff size={16} strokeWidth={1.6} /> : <Eye size={16} strokeWidth={1.6} />}
                   </button>
-                );
-              })}
-            </div>
-          </div>
+                </div>
+              </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label htmlFor="reg-first" className="block text-sm font-medium text-[#0C1A21]">
-                First name
-              </label>
-              <Input
-                id="reg-first"
-                name="given-name"
-                type="text"
-                autoComplete="given-name"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                placeholder="First name"
-                className="h-10 rounded-lg text-sm"
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="reg-last" className="block text-sm font-medium text-[#0C1A21]">
-                Last name
-              </label>
-              <Input
-                id="reg-last"
-                name="family-name"
-                type="text"
-                autoComplete="family-name"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                placeholder="Last name"
-                className="h-10 rounded-lg text-sm"
-                required
-              />
-            </div>
-          </div>
+              <p className="text-sm leading-snug text-[#465A63]">
+                By registering, you agree to our{" "}
+                <Link to="/terms" className="font-medium text-[#0B5F73] underline-offset-2 hover:underline">
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link to="/privacy" className="font-medium text-[#0B5F73] underline-offset-2 hover:underline">
+                  Privacy Policy
+                </Link>.
+              </p>
 
-          <div className="space-y-1.5">
-            <label htmlFor="reg-email" className="block text-sm font-medium text-[#0C1A21]">
-              Email address
-            </label>
-            <Input
-              id="reg-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="h-10 rounded-lg text-sm"
-              required
-            />
-          </div>
+              {error && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                  <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-current" />
+                  <span>{error}</span>
+                </div>
+              )}
 
-          <div className="space-y-1.5">
-            <label htmlFor="reg-password" className="block text-sm font-medium text-[#0C1A21]">
-              Password
-            </label>
-            <Input
-              id="reg-password"
-              name="new-password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
-              className="h-10 rounded-lg text-sm"
-              required
-            />
-          </div>
-
-          <p className="text-sm leading-relaxed text-[#465A63]">
-            By registering, you agree to our{" "}
-            <Link to="/terms" className="font-medium text-[#0B5F73] underline-offset-2 hover:underline">
-              Terms of Service
-            </Link>{" "}
-            and{" "}
-            <Link to="/privacy" className="font-medium text-[#0B5F73] underline-offset-2 hover:underline">
-              Privacy Policy
-            </Link>{" "}
-            covering NDPA 2023 clinical record and AI triage processing.
-          </p>
-
-          {error && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
-              <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-current" />
-              <span>{error}</span>
-            </div>
+              <div className="flex gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setError(null);
+                    setStep(1);
+                  }}
+                  className="h-10 flex-1 rounded-lg border-[#6F8A94] text-sm font-medium text-[#263840]"
+                >
+                  <ArrowLeft className="mr-1.5 h-4 w-4" strokeWidth={1.6} />
+                  Back
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="h-10 flex-[2] rounded-lg bg-[#0B5F73] text-sm font-medium text-white hover:bg-[#094e5e]"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Creating account
+                    </>
+                  ) : (
+                    "Create account"
+                  )}
+                </Button>
+              </div>
+            </>
           )}
-
-          <Button
-            type="submit"
-            disabled={isLoading}
-            className="h-10 w-full rounded-lg bg-[#0B5F73] text-sm font-medium text-white hover:bg-[#094e5e]"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Creating account
-              </>
-            ) : (
-              "Create account"
-            )}
-          </Button>
         </form>
 
-        <div className="flex items-center justify-between border-t border-[#B7CCD3] pt-4 text-sm text-[#465A63]">
+        <div className="flex items-center justify-between border-t border-[#B7CCD3] pt-3.5 text-sm text-[#465A63]">
           <span>Already registered?</span>
           <Link to="/login" className="font-medium text-[#0B5F73] hover:underline">
             Sign in

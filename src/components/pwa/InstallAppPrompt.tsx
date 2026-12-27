@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { Download, X, Share, PlusSquare, Smartphone, MoreVertical, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Dialog,
   DialogContent,
@@ -78,6 +79,7 @@ function isInstallPromptDismissed(): boolean {
 }
 
 export function InstallAppPrompt() {
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(globalDeferredPrompt);
@@ -90,6 +92,7 @@ export function InstallAppPrompt() {
   useEffect(() => {
     setDeferredPrompt(globalDeferredPrompt);
     if (
+      !user ||
       location.pathname === "/login" ||
       location.pathname === "/register" ||
       location.pathname === "/download" ||
@@ -139,7 +142,7 @@ export function InstallAppPrompt() {
       window.removeEventListener("pwa-prompt-ready", handlePromptReady);
       window.removeEventListener("pwa-installed-success", handleInstalled);
     };
-  }, [location.pathname]);
+  }, [location.pathname, user]);
 
   const handleInstallClick = useCallback(async () => {
     if (deferredPrompt) {
@@ -168,7 +171,7 @@ export function InstallAppPrompt() {
     setShowBanner(false);
   }, []);
 
-  if (isStandalone || !showBanner) return null;
+  if (!user || isStandalone || !showBanner) return null;
 
   return (
     <>

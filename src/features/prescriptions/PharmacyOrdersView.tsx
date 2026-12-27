@@ -74,7 +74,7 @@ export function PharmacyOrdersView({
               Prescribed by{" "}
               {order.prescriptions?.doctors?.full_name
                 ? `Dr. ${order.prescriptions.doctors.full_name}`
-                : "Attending physician"}{" "}
+                : "Attending doctor"}{" "}
               · {order.delivery_type === "pickup" ? "Patient pickup" : "Rider dispatch"}
             </p>
           </div>

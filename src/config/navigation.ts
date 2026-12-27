@@ -73,7 +73,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigationConfig> = {
   Doctor: {
     role: 'Doctor',
     workspaceTitle: 'Doctor practice',
-    roleLabel: 'Physician',
+    roleLabel: 'Doctor',
     primaryLinks: [
       { label: 'Queue & active', path: '/dashboards/doctor', icon: LayoutDashboard, matchExact: true },
       { label: 'Consult room', path: '/consultation', icon: Stethoscope },

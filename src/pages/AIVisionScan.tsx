@@ -86,7 +86,7 @@ const AIVisionScan: React.FC<AIVisionScanProps> = ({ onBack }) => {
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
         title="Clinical document & vision capture"
-        description="Photograph lab slips, prescriptions, or visible symptoms to summarize before consulting a physician."
+        description="Photograph lab slips, prescriptions, or visible symptoms to summarize before consulting a doctor."
         actions={
           <Button variant="outline" size="sm" onClick={handleBack}>
             <ArrowLeft size={15} strokeWidth={1.6} className="mr-1.5" />
@@ -154,7 +154,7 @@ const AIVisionScan: React.FC<AIVisionScanProps> = ({ onBack }) => {
       )}
 
       <p className="text-center text-xs text-muted-foreground">
-        Automated image notes support physician review and do not replace clinical diagnosis.
+        Automated image notes support doctor review and do not replace clinical diagnosis.
       </p>
     </div>
   );

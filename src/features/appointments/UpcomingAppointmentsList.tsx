@@ -31,7 +31,7 @@ export function UpcomingAppointmentsList({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-medium text-foreground">
-                      {apt.doctor_name || "Assigned physician"}
+                      {apt.doctor_name || "Assigned doctor"}
                     </p>
                     <p className="mt-0.5 flex items-center gap-2 font-mono text-xs text-muted-foreground">
                       <Clock size={14} strokeWidth={1.5} /> {apt.appointment_date} · {apt.appointment_time}

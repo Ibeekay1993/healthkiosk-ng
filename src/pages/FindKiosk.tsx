@@ -71,20 +71,30 @@ const FindKiosk: React.FC = () => {
         description="Locate neighborhood stations for biometric vitals capture and guided doctor consults."
       />
 
-      <div className="relative max-w-md">
-        <Search size={16} strokeWidth={1.6} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search city, LGA, or station name"
-          className="h-10 rounded-lg pl-9 text-sm"
-        />
-      </div>
+      {(!loading && kiosks.length > 0) && (
+        <div className="relative max-w-md">
+          <Search size={16} strokeWidth={1.6} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search city, LGA, or station name"
+            className="h-10 rounded-lg pl-9 text-sm"
+          />
+        </div>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
+      ) : kiosks.length === 0 ? (
+        <EmptyState
+          icon={MapPin}
+          title="Kiosk locations coming soon"
+          description="Neighborhood stations are being onboarded across Nigeria. Start a virtual doctor consultation anytime."
+          actionLabel="Start virtual consult"
+          onAction={() => navigate("/consultation")}
+        />
       ) : filteredKiosks.length === 0 ? (
         <EmptyState
           icon={MapPin}

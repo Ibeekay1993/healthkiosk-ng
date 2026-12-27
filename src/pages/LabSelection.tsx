@@ -78,7 +78,7 @@ const LabSelection = () => {
     if (!state?.labRequestId) {
       toast({
         title: 'Missing lab request',
-        description: 'Open this screen from a physician lab order.',
+        description: 'Open this screen from a doctor lab order.',
         variant: 'destructive',
       });
       return;

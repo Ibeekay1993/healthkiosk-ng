@@ -210,7 +210,7 @@ export function useConsultationSession({
               ...prev,
               {
                 id: `joined-${Date.now()}`,
-                text: "A licensed physician joined the consultation room.",
+                text: "A verified doctor joined the consultation room.",
                 sender: "ai",
                 timestamp: new Date(),
               },
@@ -314,7 +314,7 @@ export function useConsultationSession({
           setConsultationStatus("in_progress");
           setStage("live-chat");
           toast({
-            title: "Physician connected",
+            title: "Doctor connected",
             description: `Dr. ${res.doctorName || "Available"} joined your room.`,
           });
           setMessages((prev) => [
@@ -435,7 +435,7 @@ export function useConsultationSession({
       await ConsultationService.releasePaymentEscrow(consultationId, selectedPaymentRail);
       setConsultationStatus("completed");
       setStage("consultation-ended");
-      toast({ title: "Payment released", description: "Physician payout released." });
+      toast({ title: "Payment released", description: "Doctor payout released." });
       setMessages((prev) => [
         ...prev,
         {

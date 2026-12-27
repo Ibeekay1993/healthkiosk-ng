@@ -282,7 +282,7 @@ export const PrescriptionsService = {
         routing_mode: row.routing_mode,
         fulfillment_mode: row.fulfillment_mode,
         selected_vendor_id: row.selected_vendor_id,
-        doctor_name: doc?.full_name || "Attending physician",
+        doctor_name: doc?.full_name || "Attending doctor",
         patient_name: pat?.full_name || null,
         linked_order: null,
       };
@@ -334,7 +334,7 @@ export const PrescriptionsService = {
         routing_mode: row.routing_mode,
         fulfillment_mode: row.fulfillment_mode,
         selected_vendor_id: row.selected_vendor_id,
-        doctor_name: doc?.full_name || "Assigned physician",
+        doctor_name: doc?.full_name || "Assigned doctor",
         patient_name: null,
         linked_order: orderByRx.get(row.id) ?? null,
       };

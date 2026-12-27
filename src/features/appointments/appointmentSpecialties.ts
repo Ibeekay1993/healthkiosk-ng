@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 export const SPECIALIZATIONS = [
-  { id: "General Physician", name: "General Physician", icon: Stethoscope },
+  { id: "General Physician", name: "General Doctor", icon: Stethoscope },
   { id: "Pediatrician", name: "Pediatrician", icon: Baby },
   { id: "Cardiologist", name: "Cardiologist", icon: Heart },
   { id: "Dermatologist", name: "Dermatologist", icon: Dna },

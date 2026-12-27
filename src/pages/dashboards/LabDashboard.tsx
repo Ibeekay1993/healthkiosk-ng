@@ -139,7 +139,7 @@ const LabDashboard: React.FC = () => {
                 <EmptyState
                   icon={FlaskConical}
                   title="No active lab requests"
-                  description="Diagnostic requests assigned by physicians appear here."
+                  description="Diagnostic requests assigned by doctors appear here."
                 />
               </div>
             ) : (
