@@ -7,6 +7,14 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { VerificationNotice } from '@/components/clinical/VerificationNotice';
 import { PageHeader } from '@/components/clinical/PageHeader';
 import { MetricTile } from '@/components/clinical/MetricTile';
@@ -17,9 +25,13 @@ import {
   Bell,
   Bot,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FileText,
   FlaskConical,
+  Lock,
+  MessageSquare,
   Stethoscope,
   Users,
   Video,
@@ -27,19 +39,26 @@ import {
 } from 'lucide-react';
 import { PageLoader } from '@/components/ui/AppSpinner';
 
+interface AiTranscriptItem {
+  role?: string;
+  content?: string;
+}
+
 interface DoctorConsultationItem {
   id: string;
+  patient_id?: string | null;
   created_at: string;
   status?: string | null;
   severity?: string | null;
   symptoms?: string | null;
+  diagnosis?: string | null;
   notes?: string | null;
   ai_triage_result?: {
     summary?: string | null;
     recommendedSpecialty?: string | null;
     severity?: string | null;
   } | null;
-  chat_transcript?: unknown;
+  chat_transcript?: AiTranscriptItem[] | unknown;
   self_reported_info?: {
     primaryComplaint?: string;
   } | null;
@@ -61,8 +80,12 @@ function getAiBrief(c: DoctorConsultationItem) {
     c.ai_triage_result.recommendedSpecialty.trim()
       ? c.ai_triage_result.recommendedSpecialty.trim()
       : null;
-  const transcriptCount = Array.isArray(c.chat_transcript) ? c.chat_transcript.length : 0;
-  return { aiSummary, specialty, transcriptCount };
+  const transcript = Array.isArray(c.chat_transcript)
+    ? (c.chat_transcript as AiTranscriptItem[]).filter(
+        (m) => m && typeof m.content === 'string' && m.content.trim().length > 0,
+      )
+    : [];
+  return { aiSummary, specialty, transcript, transcriptCount: transcript.length };
 }
 
 const DoctorDashboard: React.FC = () => {
@@ -70,16 +93,34 @@ const DoctorDashboard: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [notifications, setNotifications] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<'pending' | 'active'>('pending');
   const [filter, setFilter] = useState<'all' | 'critical' | 'long_wait'>('all');
+  const [selectedActiveId, setSelectedActiveId] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [savingNoteId, setSavingNoteId] = useState<string | null>(null);
+
+  const [previewCase, setPreviewCase] = useState<DoctorConsultationItem | null>(null);
+  const [showPreviewTranscript, setShowPreviewTranscript] = useState(false);
+  const [excludePreviewAi, setExcludePreviewAi] = useState(false);
+  const [claimingId, setClaimingId] = useState<string | null>(null);
 
   const { data: dashboardData, isLoading: queryLoading } = useDoctorDashboardData(user?.id);
 
   const doctorId = dashboardData?.doctorId || null;
   const verified = dashboardData?.verified || false;
-  const activeConsultations = dashboardData?.activeConsultations || [];
-  const pendingConsultations = dashboardData?.pendingConsultations || [];
+  const activeConsultations = (dashboardData?.activeConsultations || []) as DoctorConsultationItem[];
+  const pendingConsultations = (dashboardData?.pendingConsultations || []) as DoctorConsultationItem[];
   const balance = dashboardData?.balance || 0;
+
+  useEffect(() => {
+    if (activeConsultations.length === 0) {
+      setSelectedActiveId(null);
+      return;
+    }
+    if (!selectedActiveId || !activeConsultations.some((c) => c.id === selectedActiveId)) {
+      setSelectedActiveId(activeConsultations[0].id);
+    }
+  }, [activeConsultations, selectedActiveId]);
 
   useEffect(() => {
     if (!user || !verified) return;
@@ -105,24 +146,60 @@ const DoctorDashboard: React.FC = () => {
     setTimeout(() => setNotifications((prev) => prev.filter((m) => m !== msg)), 4000);
   };
 
-  const handleClaimConsultation = async (consultationId: string) => {
+  const handleOpenPreview = (c: DoctorConsultationItem) => {
+    setPreviewCase(c);
+    setShowPreviewTranscript(false);
+    setExcludePreviewAi(false);
+  };
+
+  const handleClaimConsultation = async (consultation: DoctorConsultationItem) => {
     if (!user || !verified) {
       showNotification('Account verification pending');
       return;
     }
 
+    setClaimingId(consultation.id);
     const { error: rpcErr } = await supabase.rpc('claim_consultation', {
-      consultation_id_arg: consultationId,
+      consultation_id_arg: consultation.id,
     });
 
     if (rpcErr) {
+      setClaimingId(null);
       showNotification(rpcErr.message || 'Unable to claim consultation');
       return;
     }
 
-    showNotification('Case claimed. Navigating to live consultation room.');
+    // Best-effort in-app notification so the patient receives an immediate bell + chime alert.
+    const patientId = consultation.patients?.id || consultation.patient_id;
+    if (patientId) {
+      try {
+        const { data: patient } = await supabase
+          .from('patients')
+          .select('user_id')
+          .eq('id', patientId)
+          .maybeSingle();
+        if (patient?.user_id) {
+          await supabase.from('notifications').insert({
+            user_id: patient.user_id,
+            type: 'consultation',
+            title: 'Doctor joined your consultation',
+            message: 'A verified doctor has claimed your case. Open HealthKiosk NG to continue.',
+            read: false,
+            data: { consultation_id: consultation.id },
+          });
+        }
+      } catch {
+        // Non-blocking notification failure
+      }
+    }
+
+    setClaimingId(null);
+    setPreviewCase(null);
+    setSelectedActiveId(consultation.id);
+    setActiveTab('active');
+    showNotification('Case claimed and locked to you. Opening consultation room.');
     queryClient.invalidateQueries({ queryKey: ['doctorDashboard', user.id] });
-    navigate('/consultation', { state: { consultationId } });
+    navigate('/consultation', { state: { consultationId: consultation.id } });
   };
 
   const handleCompleteConsultation = async (consultationId: string) => {
@@ -142,18 +219,23 @@ const DoctorDashboard: React.FC = () => {
   };
 
   const handleSaveNote = async (consultationId: string) => {
-    const noteContent = notes[consultationId];
+    const noteContent = (notes[consultationId] ?? '').trim();
     if (!noteContent) return;
 
+    setSavingNoteId(consultationId);
     const { error } = await supabase
       .from('consultations')
       .update({ diagnosis: noteContent })
       .eq('id', consultationId);
+    setSavingNoteId(null);
 
     if (error) {
       showNotification('Error saving note');
     } else {
       showNotification('Clinical note saved');
+      if (user?.id) {
+        queryClient.invalidateQueries({ queryKey: ['doctorDashboard', user.id] });
+      }
     }
   };
 
@@ -187,6 +269,16 @@ const DoctorDashboard: React.FC = () => {
     }
     return true;
   });
+
+  const selectedActive =
+    activeConsultations.find((c) => c.id === selectedActiveId) || null;
+
+  const previewBrief = previewCase ? getAiBrief(previewCase) : null;
+  const previewVisibleTranscript = previewBrief
+    ? excludePreviewAi
+      ? previewBrief.transcript.filter((m) => m.role === 'user')
+      : previewBrief.transcript
+    : [];
 
   if (authLoading || (queryLoading && !dashboardData) || !profile) {
     return <PageLoader />;
@@ -227,24 +319,18 @@ const DoctorDashboard: React.FC = () => {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricTile
-          label="Waiting queue"
+          label="Pending queue"
           value={pendingConsultations.length}
-          hint="Unclaimed cases"
+          hint="Review & claim"
           icon={Users}
-          onClick={() => document.getElementById('waiting-queue')?.scrollIntoView({ behavior: 'smooth' })}
+          onClick={() => setActiveTab('pending')}
         />
         <MetricTile
           label="Active sessions"
           value={activeConsultations.length}
-          hint={activeConsultations.length > 0 ? 'Tap to open room' : 'In progress'}
+          hint={activeConsultations.length > 0 ? 'Locked to you' : 'None claimed'}
           icon={Activity}
-          onClick={() => {
-            if (activeConsultations.length > 0) {
-              navigate('/consultation', { state: { consultationId: activeConsultations[0].id } });
-            } else {
-              document.getElementById('active-consultations')?.scrollIntoView({ behavior: 'smooth' });
-            }
-          }}
+          onClick={() => setActiveTab('active')}
         />
         <MetricTile
           label="Wallet balance"
@@ -259,66 +345,101 @@ const DoctorDashboard: React.FC = () => {
           value={pendingConsultations.length > 0 ? getWaitTime(pendingConsultations[0]?.created_at) : '0m'}
           hint="Front of queue"
           icon={Clock}
-          onClick={() => document.getElementById('waiting-queue')?.scrollIntoView({ behavior: 'smooth' })}
+          onClick={() => setActiveTab('pending')}
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
-          <Card id="waiting-queue" className="scroll-mt-20 rounded-xl border border-border bg-card shadow-xs">
-            <CardHeader className="flex-col gap-3 border-b border-[#B7CCD3] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle className="text-base font-medium text-[#0C1A21]">Waiting patients</CardTitle>
-                <p className="mt-0.5 text-sm text-[#465A63]">Claim a case to open encrypted messaging and video</p>
+      {/* Separated Pending Queue vs. Active Consultations Tabs */}
+      <div className="flex w-full flex-wrap gap-1 rounded-lg border border-[#B7CCD3] bg-white p-1 sm:w-fit">
+        <button
+          type="button"
+          onClick={() => setActiveTab('pending')}
+          className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === 'pending'
+              ? 'bg-[#0B5F73] text-white'
+              : 'text-[#263840] hover:bg-[#F4F8F9] hover:text-[#0C1A21]'
+          }`}
+        >
+          <Users size={15} strokeWidth={1.6} />
+          Pending consultations ({pendingConsultations.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('active')}
+          className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === 'active'
+              ? 'bg-[#0B5F73] text-white'
+              : 'text-[#263840] hover:bg-[#F4F8F9] hover:text-[#0C1A21]'
+          }`}
+        >
+          <MessageSquare size={15} strokeWidth={1.6} />
+          Active conversations ({activeConsultations.length})
+        </button>
+      </div>
+
+      {activeTab === 'pending' ? (
+        <Card className="rounded-xl border border-border bg-card shadow-xs">
+          <CardHeader className="flex-col gap-3 border-b border-[#B7CCD3] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base font-medium text-[#0C1A21]">Waiting patients</CardTitle>
+              <p className="mt-0.5 text-sm text-[#465A63]">
+                Preview symptoms and AI intake first, then claim to lock the patient exclusively to you.
+              </p>
+            </div>
+            <div className="flex items-center gap-1 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-1">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'critical', label: 'Urgent' },
+                { id: 'long_wait', label: 'Wait > 15m' },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFilter(f.id as 'all' | 'critical' | 'long_wait')}
+                  className={`rounded-md px-3 py-1 text-sm font-medium transition-clinical ${
+                    filter === f.id
+                      ? 'bg-[#0B5F73] text-white'
+                      : 'text-[#263840] hover:text-[#0C1A21]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {!verified ? (
+              <div className="p-5">
+                <EmptyState
+                  icon={Stethoscope}
+                  title="Verification required"
+                  description="Patient cases and AI summaries remain hidden until an administrator approves your credentials."
+                />
               </div>
-              <div className="flex items-center gap-1 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-1">
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'critical', label: 'Urgent' },
-                  { id: 'long_wait', label: 'Wait > 15m' },
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setFilter(f.id as 'all' | 'critical' | 'long_wait')}
-                    className={`rounded-md px-3 py-1 text-sm font-medium transition-clinical ${
-                      filter === f.id
-                        ? 'bg-[#0B5F73] text-white'
-                        : 'text-[#263840] hover:text-[#0C1A21]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+            ) : filteredQueue.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  icon={Users}
+                  title="Queue is clear"
+                  description="New patient requests appear here automatically when submitted."
+                />
               </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {!verified ? (
-                <div className="p-5">
-                  <EmptyState
-                    icon={Stethoscope}
-                    title="Verification required"
-                    description="Patient cases and AI summaries remain hidden until an administrator approves your credentials."
-                  />
-                </div>
-              ) : filteredQueue.length === 0 ? (
-                <div className="p-5">
-                  <EmptyState
-                    icon={Users}
-                    title="Queue is clear"
-                    description="New patient requests appear here automatically when submitted."
-                  />
-                </div>
-              ) : (
-                <div className="divide-y divide-[#B7CCD3]">
-                  {filteredQueue.map((c) => (
-                    <div key={c.id} className="flex flex-col justify-between gap-4 px-5 py-4 sm:flex-row sm:items-start">
+            ) : (
+              <div className="divide-y divide-[#B7CCD3]">
+                {filteredQueue.map((c) => {
+                  const { aiSummary, specialty, transcriptCount } = getAiBrief(c);
+                  const displaySummary = aiSummary || c.symptoms;
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex flex-col justify-between gap-4 px-5 py-4 sm:flex-row sm:items-start"
+                    >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-sm font-medium text-[#465A63]">
                             #CS-{c.id.slice(0, 6).toUpperCase()}
                           </span>
-                          <span className="text-sm font-medium text-[#0C1A21] truncate">
+                          <span className="truncate text-sm font-medium text-[#0C1A21]">
                             {c.patients?.full_name || 'Patient'}
                           </span>
                           {c.severity && (
@@ -331,215 +452,383 @@ const DoctorDashboard: React.FC = () => {
                         <p className="font-mono text-sm font-medium text-[#465A63]">
                           Wait {getWaitTime(c.created_at)} · {c.patients?.gender || 'N/A'} · Blood {c.patients?.blood_group || 'N/A'}
                         </p>
-                        {(() => {
-                          const { aiSummary, specialty, transcriptCount } = getAiBrief(c as DoctorConsultationItem);
-                          const displaySummary = aiSummary || c.symptoms;
-                          if (!displaySummary) return null;
-                          return (
-                            <div className="mt-2 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-2 text-xs text-[#263840]">
-                              <div className="mb-0.5 flex flex-wrap items-center gap-2 font-medium text-[#0B5F73]">
-                                <span className="inline-flex items-center gap-1">
-                                  <Bot size={13} strokeWidth={1.6} />
-                                  {aiSummary ? 'AI triage summary' : 'Reported symptoms'}
+                        {displaySummary && (
+                          <div className="mt-2 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-2 text-xs text-[#263840]">
+                            <div className="mb-0.5 flex flex-wrap items-center gap-2 font-medium text-[#0B5F73]">
+                              <span className="inline-flex items-center gap-1">
+                                <Bot size={13} strokeWidth={1.6} />
+                                {aiSummary ? 'AI triage summary' : 'Reported symptoms'}
+                              </span>
+                              {specialty && <span className="text-[#465A63]">· {specialty}</span>}
+                              {transcriptCount > 0 && (
+                                <span className="font-mono text-[11px] text-[#465A63]">
+                                  · {transcriptCount} AI messages
                                 </span>
-                                {specialty && (
-                                  <span className="text-[#465A63]">· {specialty}</span>
-                                )}
-                                {transcriptCount > 0 && (
-                                  <span className="font-mono text-[11px] text-[#465A63]">
-                                    · {transcriptCount} AI messages
-                                  </span>
-                                )}
-                              </div>
-                              <p className="line-clamp-3 leading-relaxed">{displaySummary}</p>
+                              )}
                             </div>
-                          );
-                        })()}
+                            <p className="line-clamp-2 leading-relaxed">{displaySummary}</p>
+                          </div>
+                        )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <Button
                           size="sm"
-                          variant="outline"
-                          disabled={!c.patients?.id}
-                          onClick={() =>
-                            c.patients?.id &&
-                            navigate(`/reports?patientId=${encodeURIComponent(c.patients.id)}`, {
-                              state: {
-                                patientId: c.patients.id,
-                                patientName: c.patients.full_name,
-                                consultationId: c.id,
-                              },
-                            })
-                          }
+                          onClick={() => handleOpenPreview(c)}
+                          disabled={!verified}
                         >
-                          History
-                        </Button>
-                        <Button size="sm" onClick={() => void handleClaimConsultation(c.id)} disabled={!verified}>
-                          Claim case
+                          Review &amp; claim
                         </Button>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+          <Card className="rounded-xl border border-border bg-card shadow-xs">
+            <CardHeader className="border-b border-[#B7CCD3] px-5 py-4">
+              <CardTitle className="text-base font-medium text-[#0C1A21]">
+                Active conversations
+              </CardTitle>
+              <p className="mt-0.5 text-sm text-[#465A63]">
+                Select a patient locked to you to open chat, record, prescriptions, or clinical notes.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-3 p-4">
+              {activeConsultations.length === 0 ? (
+                <EmptyState
+                  icon={Stethoscope}
+                  title="No active conversations"
+                  description="Review and claim a patient from Pending consultations to start."
+                  actionLabel="View pending queue"
+                  onAction={() => setActiveTab('pending')}
+                />
+              ) : (
+                activeConsultations.map((app) => {
+                  const isSelected = app.id === selectedActiveId;
+                  const { aiSummary, specialty } = getAiBrief(app);
+                  const brief = aiSummary || app.self_reported_info?.primaryComplaint || app.symptoms;
+                  return (
+                    <div
+                      key={app.id}
+                      onClick={() => setSelectedActiveId(app.id)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedActiveId(app.id);
+                        }
+                      }}
+                      className={`cursor-pointer space-y-3 rounded-lg border p-4 transition-colors ${
+                        isSelected
+                          ? 'border-[#0B5F73] bg-[#DDECEF]/35'
+                          : 'border-[#B7CCD3] bg-[#F4F8F9] hover:border-[#0B5F73]/60'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-[#0C1A21]">
+                            {app.patients?.full_name || 'Patient'}
+                          </p>
+                          <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs font-medium text-[#465A63]">
+                            <Lock size={11} strokeWidth={1.6} />
+                            #CS-{app.id.slice(0, 6).toUpperCase()}
+                          </p>
+                        </div>
+                        <StatusBadge
+                          tone={app.status === 'awaiting_patient_confirmation' ? 'pending' : 'active'}
+                          label={app.status === 'awaiting_patient_confirmation' ? 'Awaiting patient' : 'In progress'}
+                        />
+                      </div>
+
+                      {brief && (
+                        <div className="rounded-md border border-[#B7CCD3] bg-white px-3 py-2 text-xs text-[#263840]">
+                          {specialty && (
+                            <p className="mb-0.5 font-medium text-[#0B5F73]">{specialty}</p>
+                          )}
+                          <p className="line-clamp-2 leading-relaxed">{brief}</p>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
+                        <Button
+                          size="sm"
+                          onClick={() => navigate('/consultation', { state: { consultationId: app.id } })}
+                        >
+                          Open chat
+                        </Button>
+                        {app.patients?.id && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              navigate(`/reports?patientId=${encodeURIComponent(app.patients!.id!)}`, {
+                                state: {
+                                  patientId: app.patients!.id,
+                                  patientName: app.patients!.full_name,
+                                  consultationId: app.id,
+                                },
+                              })
+                            }
+                          >
+                            Patient record
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openCareComposer('prescription', app)}
+                        >
+                          <FileText className="mr-1 h-3.5 w-3.5" strokeWidth={1.6} />
+                          Prescribe
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openCareComposer('lab', app)}
+                        >
+                          <FlaskConical className="mr-1 h-3.5 w-3.5" strokeWidth={1.6} />
+                          Lab
+                        </Button>
+                        {app.status !== 'awaiting_patient_confirmation' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void handleCompleteConsultation(app.id)}
+                          >
+                            Complete
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="h-fit rounded-xl border border-border bg-card shadow-xs">
             <CardHeader className="border-b border-[#B7CCD3] px-5 py-4">
-              <CardTitle className="text-base font-medium text-[#0C1A21]">Clinical notes</CardTitle>
+              <CardTitle className="text-base font-medium text-[#0C1A21]">
+                Clinical notes
+              </CardTitle>
+              <p className="mt-0.5 text-sm text-[#465A63]">
+                {selectedActive
+                  ? `Private note for ${selectedActive.patients?.full_name || 'selected patient'} (#CS-${selectedActive.id.slice(0, 6).toUpperCase()})`
+                  : 'Select an active conversation on the left to record notes for that patient.'}
+              </p>
             </CardHeader>
             <CardContent className="p-5">
-              {activeConsultations.length > 0 ? (
-                activeConsultations.slice(0, 1).map((app) => (
-                  <div key={app.id} className="space-y-3">
-                    <p className="text-sm text-[#465A63]">
-                      Recording diagnosis summary for{" "}
-                      <span className="font-medium text-[#0C1A21]">{app.patients?.full_name || 'active patient'}</span>
-                    </p>
-                    <Textarea
-                      placeholder="Enter assessment, differential, and follow-up plan"
-                      className="min-h-[120px] rounded-lg text-sm"
-                      value={notes[app.id] || app.notes || ''}
-                      onChange={(e) => setNotes((prev) => ({ ...prev, [app.id]: e.target.value }))}
-                    />
-                    <Button size="sm" onClick={() => void handleSaveNote(app.id)}>
+              {selectedActive ? (
+                <div className="space-y-3">
+                  <Textarea
+                    placeholder="Enter assessment, differential diagnosis, and follow-up plan"
+                    className="min-h-[160px] rounded-lg text-sm"
+                    value={notes[selectedActive.id] ?? selectedActive.diagnosis ?? selectedActive.notes ?? ''}
+                    onChange={(e) =>
+                      setNotes((prev) => ({ ...prev, [selectedActive.id]: e.target.value }))
+                    }
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-[#465A63]">
+                      Saved strictly to this consultation record.
+                    </span>
+                    <Button
+                      size="sm"
+                      disabled={savingNoteId === selectedActive.id}
+                      onClick={() => void handleSaveNote(selectedActive.id)}
+                    >
                       <Stethoscope size={14} strokeWidth={1.6} className="mr-1.5" />
-                      Save note
+                      {savingNoteId === selectedActive.id ? 'Saving...' : 'Save note'}
                     </Button>
                   </div>
-                ))
+                </div>
               ) : (
                 <EmptyState
                   icon={FileText}
-                  title="No active consultation selected"
-                  description="Claim a waiting case above to document clinical notes."
+                  title="No patient selected"
+                  description="Claim and select an active patient conversation to write clinical notes."
                 />
               )}
             </CardContent>
           </Card>
         </div>
+      )}
 
-        <div className="space-y-6">
-          <Card id="active-consultations" className="scroll-mt-20">
-            <CardHeader className="border-b border-[#B7CCD3] px-5 py-4">
-              <CardTitle className="text-base font-medium text-[#0C1A21]">Active consultations</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 p-5">
-              {activeConsultations.length === 0 ? (
-                <EmptyState icon={Stethoscope} title="No active sessions" />
-              ) : (
-                activeConsultations.map((app) => (
-                  <div key={app.id} className="space-y-3 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[#0C1A21]">
-                          {app.patients?.full_name || 'Patient'}
+      {/* Compact Practice Tools */}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => navigate('/dashboards/doctor/schedule')}>
+          <Calendar size={15} strokeWidth={1.6} className="mr-2 text-muted-foreground" />
+          View schedule
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => navigate('/dashboards/doctor/wallet')}>
+          <Wallet size={15} strokeWidth={1.6} className="mr-2 text-muted-foreground" />
+          Payouts &amp; escrow
+        </Button>
+      </div>
+
+      {/* Pre-Claim Review Dialog — read intake before locking case to doctor */}
+      <Dialog open={Boolean(previewCase)} onOpenChange={(open) => !open && setPreviewCase(null)}>
+        <DialogContent className="max-w-2xl gap-4 border-[#B7CCD3] bg-white">
+          <DialogHeader>
+            <DialogTitle className="flex flex-wrap items-center gap-2 text-[#0C1A21]">
+              <span>Review patient request</span>
+              {previewCase && (
+                <span className="font-mono text-xs font-medium text-[#465A63]">
+                  #CS-{previewCase.id.slice(0, 6).toUpperCase()}
+                </span>
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              Review the complaint and AI intake before claiming. Once claimed, this patient is locked exclusively to you until closed.
+            </DialogDescription>
+          </DialogHeader>
+
+          {previewCase && previewBrief && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3 text-sm sm:grid-cols-4">
+                <div>
+                  <p className="text-xs text-[#465A63]">Patient</p>
+                  <p className="truncate font-medium text-[#0C1A21]">
+                    {previewCase.patients?.full_name || 'Patient'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#465A63]">Wait time</p>
+                  <p className="font-medium text-[#0C1A21]">{getWaitTime(previewCase.created_at)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#465A63]">Gender</p>
+                  <p className="font-medium text-[#0C1A21]">{previewCase.patients?.gender || 'N/A'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#465A63]">Blood group</p>
+                  <p className="font-medium text-[#0C1A21]">{previewCase.patients?.blood_group || 'N/A'}</p>
+                </div>
+              </div>
+
+              {(previewBrief.specialty || previewCase.severity) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {previewBrief.specialty && (
+                    <span className="rounded-md border border-[#B7CCD3] bg-[#F4F8F9] px-2.5 py-0.5 text-xs font-medium text-[#263840]">
+                      {previewBrief.specialty}
+                    </span>
+                  )}
+                  {previewCase.severity && (
+                    <StatusBadge
+                      tone={previewCase.severity === 'high' || previewCase.severity === 'critical' ? 'danger' : 'neutral'}
+                      label={previewCase.severity}
+                    />
+                  )}
+                </div>
+              )}
+
+              <div className="rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3.5 text-sm leading-relaxed text-[#0C1A21]">
+                <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[#0B5F73]">
+                  <Bot size={13} strokeWidth={1.6} />
+                  {previewBrief.aiSummary ? 'AI triage summary' : 'Reported symptoms'}
+                </p>
+                <p className="whitespace-pre-wrap break-words">
+                  {previewBrief.aiSummary || previewCase.symptoms || 'No summary provided.'}
+                </p>
+              </div>
+
+              {previewBrief.transcriptCount > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowPreviewTranscript((v) => !v)}
+                    className="h-9 gap-1.5 border-[#B7CCD3] text-[#0C1A21]"
+                  >
+                    {showPreviewTranscript
+                      ? 'Hide AI chat'
+                      : `Show AI chat (${previewBrief.transcriptCount})`}
+                    {showPreviewTranscript ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </Button>
+                  {showPreviewTranscript && (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={excludePreviewAi}
+                      onClick={() => setExcludePreviewAi((v) => !v)}
+                      className={`inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors ${
+                        excludePreviewAi
+                          ? 'border-[#0B5F73] bg-[#0B5F73] text-white'
+                          : 'border-[#B7CCD3] bg-white text-[#263840] hover:border-[#0B5F73]'
+                      }`}
+                    >
+                      <span
+                        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                          excludePreviewAi ? 'bg-white/30' : 'bg-[#B7CCD3]'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
+                            excludePreviewAi ? 'translate-x-3.5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </span>
+                      <span>Exclude AI messages</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {showPreviewTranscript && previewBrief.transcriptCount > 0 && (
+                <div className="max-h-[36vh] space-y-2 overflow-y-auto rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3">
+                  {previewVisibleTranscript.length === 0 ? (
+                    <p className="py-3 text-center text-sm text-[#465A63]">
+                      No patient messages recorded in this AI chat.
+                    </p>
+                  ) : (
+                    previewVisibleTranscript.map((entry, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-md border border-[#B7CCD3]/70 bg-white px-3 py-2 text-sm leading-relaxed"
+                      >
+                        <p className="mb-0.5 text-xs font-medium text-[#0B5F73]">
+                          {entry.role === 'user'
+                            ? previewCase.patients?.full_name || 'Patient'
+                            : 'AI assistant'}
                         </p>
-                        <p className="mt-0.5 font-mono text-sm font-medium text-[#465A63]">
-                          #CS-{app.id.slice(0, 6).toUpperCase()}
+                        <p className="whitespace-pre-wrap break-words text-[#263840]">
+                          {entry.content}
                         </p>
                       </div>
-                      <StatusBadge
-                        tone={app.status === 'awaiting_patient_confirmation' ? 'pending' : 'active'}
-                        label={app.status === 'awaiting_patient_confirmation' ? 'Awaiting patient' : 'In progress'}
-                      />
-                    </div>
-
-                    {(() => {
-                      const { aiSummary, specialty, transcriptCount } = getAiBrief(app as DoctorConsultationItem);
-                      const text = aiSummary || app.self_reported_info?.primaryComplaint || app.symptoms;
-                      if (!text) return null;
-                      return (
-                        <div className="rounded-md border border-[#B7CCD3] bg-white px-3 py-2 text-xs text-[#263840]">
-                          <div className="mb-0.5 flex flex-wrap items-center gap-1.5 font-medium text-[#0B5F73]">
-                            <Bot size={12} strokeWidth={1.6} />
-                            <span>{aiSummary ? 'AI summary' : 'Intake note'}</span>
-                            {specialty && <span className="text-[#465A63]">· {specialty}</span>}
-                            {transcriptCount > 0 && (
-                              <span className="font-mono text-[11px] text-[#465A63]">
-                                ({transcriptCount})
-                              </span>
-                            )}
-                          </div>
-                          <p className="line-clamp-3 leading-relaxed">{text}</p>
-                        </div>
-                      );
-                    })()}
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Button
-                        size="sm"
-                        onClick={() => navigate('/consultation', { state: { consultationId: app.id } })}
-                      >
-                        Resume
-                      </Button>
-                      {app.status !== 'awaiting_patient_confirmation' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void handleCompleteConsultation(app.id)}
-                        >
-                          Complete
-                        </Button>
-                      )}
-                      {app.patients?.id && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            navigate(`/reports?patientId=${encodeURIComponent(app.patients!.id!)}`, {
-                              state: {
-                                patientId: app.patients!.id,
-                                patientName: app.patients!.full_name,
-                                consultationId: app.id,
-                              },
-                            })
-                          }
-                        >
-                          Record
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openCareComposer('prescription', app)}
-                      >
-                        <FileText className="mr-1 h-3.5 w-3.5" strokeWidth={1.6} />
-                        Prescribe
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openCareComposer('lab', app)}
-                      >
-                        <FlaskConical className="mr-1 h-3.5 w-3.5" strokeWidth={1.6} />
-                        Lab
-                      </Button>
-                    </div>
-                  </div>
-                ))
+                    ))
+                  )}
+                </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          )}
 
-          <Card className="rounded-xl border border-border bg-card shadow-xs">
-            <CardHeader className="border-b border-border px-5 py-4">
-              <CardTitle className="text-base font-medium text-foreground">Practice tools</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 p-4">
-              <Button variant="outline" className="h-9 w-full justify-start" onClick={() => navigate('/dashboards/doctor/schedule')}>
-                <Calendar size={15} strokeWidth={1.6} className="mr-2 text-muted-foreground" />
-                View schedule
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPreviewCase(null)}
+            >
+              Close
+            </Button>
+            {previewCase && (
+              <Button
+                type="button"
+                disabled={claimingId === previewCase.id}
+                onClick={() => void handleClaimConsultation(previewCase)}
+              >
+                <Lock size={14} strokeWidth={1.6} className="mr-1.5" />
+                {claimingId === previewCase.id ? 'Claiming...' : 'Claim & lock to me'}
               </Button>
-              <Button variant="outline" className="h-9 w-full justify-start" onClick={() => navigate('/dashboards/doctor/wallet')}>
-                <Wallet size={15} strokeWidth={1.6} className="mr-2 text-muted-foreground" />
-                Payouts &amp; escrow
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

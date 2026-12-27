@@ -31,10 +31,10 @@ export const DoctorService = {
         ? supabase
             .from('consultations')
             .select(
-              'id, patient_id, created_at, status, severity, symptoms, consultation_fee, ai_triage_result, chat_transcript, self_reported_info, patients(id, full_name)',
+              'id, patient_id, created_at, status, severity, symptoms, diagnosis, consultation_fee, ai_triage_result, chat_transcript, self_reported_info, patients(id, full_name, gender, blood_group)',
             )
             .eq('doctor_id', doctorId)
-            .eq('status', 'in_progress')
+            .in('status', ['in_progress', 'awaiting_patient_confirmation'])
             .order('created_at', { ascending: false })
             .limit(25)
         : Promise.resolve({ data: [] }),

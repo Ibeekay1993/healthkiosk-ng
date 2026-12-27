@@ -91,38 +91,19 @@ export const ReportsService = {
         .maybeSingle();
 
       if (docRow) {
-        const [consultRes, apptRes, rxRes] = await Promise.all([
-          supabase
-            .from("consultations")
-            .select("id, patient_id, patients(id, full_name, gender, blood_group)")
-            .eq("doctor_id", docRow.id)
-            .order("created_at", { ascending: false })
-            .limit(100),
-          supabase
-            .from("appointments")
-            .select("patient_id, patients(id, full_name, gender, blood_group)")
-            .eq("doctor_id", docRow.id)
-            .order("appointment_date", { ascending: false })
-            .limit(100),
-          supabase
-            .from("prescriptions")
-            .select("patient_id, consultation_id, patients(id, full_name, gender, blood_group)")
-            .eq("doctor_id", docRow.id)
-            .order("created_at", { ascending: false })
-            .limit(100),
-        ]);
+        // Strictly scope doctor record access to patients with an active consultation
+        // assigned to this doctor — doctors cannot browse unassigned or closed charts.
+        const { data: activeConsults } = await supabase
+          .from("consultations")
+          .select("id, patient_id, status, patients(id, full_name, gender, blood_group)")
+          .eq("doctor_id", docRow.id)
+          .in("status", ["in_progress", "awaiting_patient_confirmation"])
+          .order("created_at", { ascending: false })
+          .limit(50);
 
-        for (const row of consultRes.data || []) {
+        for (const row of activeConsults || []) {
           const p = row.patients as { id?: string; full_name?: string | null; gender?: string | null; blood_group?: string | null } | null;
           pushPatient(p, row.patient_id, { consultationId: row.id });
-        }
-        for (const row of apptRes.data || []) {
-          const p = row.patients as { id?: string; full_name?: string | null; gender?: string | null; blood_group?: string | null } | null;
-          pushPatient(p, row.patient_id);
-        }
-        for (const row of rxRes.data || []) {
-          const p = row.patients as { id?: string; full_name?: string | null; gender?: string | null; blood_group?: string | null } | null;
-          pushPatient(p, row.patient_id, { consultationId: row.consultation_id || undefined });
         }
       }
     } else if (userRole === "Laboratory Partner") {

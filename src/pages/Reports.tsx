@@ -9,6 +9,7 @@ import {
   FlaskConical,
   type LucideIcon,
   Pill,
+  ShieldAlert,
   Stethoscope,
   Store,
   Users,
@@ -72,6 +73,7 @@ const Reports: React.FC = () => {
     initialState?.consultationId,
   );
   const [assignedPatients, setAssignedPatients] = useState<AssignedPatientOption[]>([]);
+  const [patientsLoading, setPatientsLoading] = useState<boolean>(isClinicianOrPartner);
   const [vendorId, setVendorId] = useState<string | null>(null);
   const [vendorVerified, setVendorVerified] = useState(false);
 
@@ -80,7 +82,7 @@ const Reports: React.FC = () => {
   const [vitalsHistory, setVitalsHistory] = useState<VitalsRecordItem[]>([]);
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecordItem[]>([]);
   const [labRequests, setLabRequests] = useState<LabRequestRecordItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(true);
 
   const [labResultDrafts, setLabResultDrafts] = useState<Record<string, string>>({});
   const [savingLabId, setSavingLabId] = useState<string | null>(null);
@@ -100,8 +102,12 @@ const Reports: React.FC = () => {
   }, [searchParams, initialState?.patientId, selectedPatientId]);
 
   useEffect(() => {
-    if (!user?.id || !isClinicianOrPartner) return;
+    if (!user?.id || !isClinicianOrPartner) {
+      setPatientsLoading(false);
+      return;
+    }
     let active = true;
+    setPatientsLoading(true);
 
     const loadPatients = async () => {
       try {
@@ -114,25 +120,11 @@ const Reports: React.FC = () => {
         setAssignedPatients(res.patients);
         setVendorId(res.vendorId);
         setVendorVerified(res.vendorVerified);
-
-        if (selectedPatientId) {
-          const found = res.patients.find((item) => item.id === selectedPatientId);
-          if (found) {
-            setSelectedPatientName(found.name);
-            if (found.consultationId) setSelectedConsultationId(found.consultationId);
-          }
-        } else if (res.patients.length > 0 && !paramPatientId) {
-          setSelectedPatientId(res.patients[0].id);
-          setSelectedPatientName(res.patients[0].name);
-          if (res.patients[0].consultationId) {
-            setSelectedConsultationId(res.patients[0].consultationId);
-          }
-        }
       } catch (err) {
         console.error("Error loading assigned patients:", err);
       } finally {
-        if (active && !selectedPatientId) {
-          setLoading(false);
+        if (active) {
+          setPatientsLoading(false);
         }
       }
     };
@@ -141,10 +133,43 @@ const Reports: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [user?.id, userRole, isClinicianOrPartner, selectedPatientId, paramPatientId]);
+  }, [user?.id, userRole, isClinicianOrPartner]);
+
+  useEffect(() => {
+    if (!selectedPatientId || assignedPatients.length === 0) return;
+    const found = assignedPatients.find((item) => item.id === selectedPatientId);
+    if (found) {
+      setSelectedPatientName(found.name);
+      if (found.consultationId) setSelectedConsultationId(found.consultationId);
+    }
+  }, [selectedPatientId, assignedPatients]);
+
+  const isDoctorAuthorized =
+    !isDoctor ||
+    !selectedPatientId ||
+    assignedPatients.some((item) => item.id === selectedPatientId);
 
   const fetchRecords = useCallback(async () => {
     if (!user?.id) {
+      setLoading(false);
+      return;
+    }
+    if (isClinicianOrPartner && patientsLoading) {
+      return;
+    }
+    if (isClinicianOrPartner && !selectedPatientId) {
+      setConsults([]);
+      setVitalsHistory([]);
+      setPrescriptions([]);
+      setLabRequests([]);
+      setLoading(false);
+      return;
+    }
+    if (isDoctor && selectedPatientId && !isDoctorAuthorized) {
+      setConsults([]);
+      setVitalsHistory([]);
+      setPrescriptions([]);
+      setLabRequests([]);
       setLoading(false);
       return;
     }
@@ -173,7 +198,15 @@ const Reports: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [user?.id, isClinicianOrPartner, selectedPatientId, selectedPatientName]);
+  }, [
+    user?.id,
+    isClinicianOrPartner,
+    isDoctor,
+    isDoctorAuthorized,
+    patientsLoading,
+    selectedPatientId,
+    selectedPatientName,
+  ]);
 
   useEffect(() => {
     void fetchRecords();
@@ -304,18 +337,34 @@ const Reports: React.FC = () => {
         }
       />
 
-      {isClinicianOrPartner && (
+      {isClinicianOrPartner && !patientsLoading && (
         <ReportsPatientSelector
           patients={assignedPatients}
-          selectedPatientId={selectedPatientId}
+          selectedPatientId={isDoctorAuthorized ? selectedPatientId : null}
           onSelect={handleSelectPatient}
         />
       )}
 
-      {isClinicianOrPartner && !selectedPatientId && !loading ? (
+      {isClinicianOrPartner && patientsLoading ? (
+        <PageLoader label="Loading active patients" />
+      ) : isDoctor && selectedPatientId && !isDoctorAuthorized ? (
+        <EmptyState
+          icon={ShieldAlert}
+          title="Access restricted"
+          description="Patient records are only accessible while you have an active consultation assigned with this patient."
+          actionLabel="Open doctor practice"
+          onAction={() => navigate("/dashboards/doctor")}
+        />
+      ) : isClinicianOrPartner && !selectedPatientId ? (
         <EmptyState
           icon={Users}
-          title="No linked patient selected"
+          title={
+            isDoctor
+              ? assignedPatients.length > 0
+                ? "Select an active patient"
+                : "No active patient records"
+              : "No linked patient selected"
+          }
           description={
             isLabPartner
               ? "Open a diagnostic request from your lab queue or dashboard to view that patient record."
@@ -323,7 +372,9 @@ const Reports: React.FC = () => {
                 ? "Select a customer order from your pharmacy queue to inspect their linked record."
                 : isKioskPartner
                   ? "Record walk-in vitals from your station to link patients here."
-                  : "Open any patient from your queue or schedule to inspect their chart."
+                  : assignedPatients.length > 0
+                    ? "Choose one of your active patients above to open their health record."
+                    : "Claim a consultation from your queue to access a patient's chart."
           }
           actionLabel={isKioskPartner ? "Open kiosk station" : isDoctor ? "Open doctor practice" : "Open queue"}
           onAction={() =>
