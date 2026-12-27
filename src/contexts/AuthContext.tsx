@@ -54,6 +54,7 @@ interface AuthContextType {
     email: string,
     password: string,
     role: string,
+    phone?: string,
   ) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => void;
@@ -510,6 +511,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     email: string,
     password: string,
     role: string,
+    phone?: string,
   ) => {
     if (!isSelfRegistrableRole(role)) {
       throw new Error("Selected account role is not available for self-registration.");
@@ -519,6 +521,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     const fullName = `${firstName} ${lastName}`.trim();
+    const cleanPhone = (phone || "").trim();
     isRegisteringRef.current = true;
     try {
       const { data, error } = await withAuthTimeout(
@@ -530,6 +533,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
               first_name: firstName.trim(),
               last_name: lastName.trim(),
               full_name: fullName,
+              phone: cleanPhone || undefined,
               role,
             },
           },
@@ -561,6 +565,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           id: data.user.id,
           email: email.trim(),
           full_name: fullName,
+          phone: cleanPhone || null,
           role,
           onboarding_completed: false,
         },

@@ -72,6 +72,8 @@ const PROVIDER_ROLES: RoleOption[] = [
 
 const ALL_ROLES: RoleOption[] = [PATIENT_ROLE, ...PROVIDER_ROLES];
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const Register: React.FC = () => {
   const { register } = useAuth();
   const location = useLocation();
@@ -93,7 +95,9 @@ const Register: React.FC = () => {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,7 +143,16 @@ const Register: React.FC = () => {
       return;
     }
     if (!firstName.trim() || !lastName.trim()) {
-      setError("Enter both your first name and last name to continue.");
+      setError("Enter both your first name and last name.");
+      return;
+    }
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      setError("Enter a valid phone number.");
       return;
     }
     setRole(activeRole);
@@ -154,10 +167,26 @@ const Register: React.FC = () => {
       return;
     }
 
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
-      await register(firstName.trim(), lastName.trim(), email.trim(), password, role);
+      await register(
+        firstName.trim(),
+        lastName.trim(),
+        email.trim(),
+        password,
+        role,
+        phone.trim(),
+      );
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "An unexpected error occurred during registration.";
@@ -167,8 +196,8 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-[#E6F0F2] px-4 py-4 text-[#263840]">
-      <div className="w-full max-w-[500px] space-y-4 rounded-2xl border border-[#B7CCD3] bg-white p-5 shadow-[0_8px_24px_rgba(12,26,33,0.10)] sm:p-6">
+    <div className="flex min-h-dvh w-full items-center justify-center overflow-x-clip bg-[#E6F0F2] px-4 py-4 text-[#263840]">
+      <div className="w-full max-w-[500px] min-w-0 space-y-4 rounded-2xl border border-[#B7CCD3] bg-white p-5 shadow-[0_8px_24px_rgba(12,26,33,0.10)] sm:p-6">
         <div className="flex items-center justify-between gap-2">
           <Link to="/" className="flex items-center gap-2 text-[#0C1A21] hover:text-[#0B5F73] transition-clinical">
             <HealthKioskMark className="h-5 w-5" />
@@ -184,11 +213,13 @@ const Register: React.FC = () => {
             Create an account
           </h1>
           <p className="text-sm text-[#465A63]">
-            {step === 1 ? "Select an option to get started." : "Enter your email and password."}
+            {step === 1
+              ? "Enter your details to get started."
+              : "Set a password to protect your account."}
           </p>
         </div>
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
+        <form className="space-y-3.5" onSubmit={handleSubmit}>
           {step === 1 ? (
             <>
               {/* Segmented track switcher: shows either Patient OR Service roles, never both */}
@@ -197,27 +228,27 @@ const Register: React.FC = () => {
                   type="button"
                   aria-pressed={track === "care"}
                   onClick={() => handleSelectTrack("care")}
-                  className={`flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-clinical ${
+                  className={`flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs sm:text-sm font-medium transition-clinical ${
                     track === "care"
                       ? "bg-[#0B5F73] text-white shadow-xs"
                       : "text-[#263840] hover:text-[#0C1A21]"
                   }`}
                 >
-                  <User size={16} strokeWidth={1.6} />
-                  <span>I need care</span>
+                  <User size={15} strokeWidth={1.6} className="shrink-0" />
+                  <span className="truncate">I need care</span>
                 </button>
                 <button
                   type="button"
                   aria-pressed={track === "service"}
                   onClick={() => handleSelectTrack("service")}
-                  className={`flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-clinical ${
+                  className={`flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs sm:text-sm font-medium transition-clinical ${
                     track === "service"
                       ? "bg-[#0B5F73] text-white shadow-xs"
                       : "text-[#263840] hover:text-[#0C1A21]"
                   }`}
                 >
-                  <Stethoscope size={16} strokeWidth={1.6} />
-                  <span>I provide a service</span>
+                  <Stethoscope size={15} strokeWidth={1.6} className="shrink-0" />
+                  <span className="truncate">I provide a service</span>
                 </button>
               </div>
 
@@ -240,7 +271,7 @@ const Register: React.FC = () => {
                           type="button"
                           aria-pressed={selected}
                           onClick={() => handleSelectProviderRole(opt.value)}
-                          className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs sm:text-sm transition-clinical ${
+                          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-xs sm:text-sm transition-clinical ${
                             selected
                               ? "border-[#0B5F73] bg-[#0B5F73] font-medium text-white shadow-xs"
                               : "border-[#6F8A94] bg-white font-medium text-[#263840] hover:border-[#0B5F73] hover:text-[#0C1A21]"
@@ -263,7 +294,7 @@ const Register: React.FC = () => {
               {activeRole && (
                 <>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <label htmlFor="reg-first" className="block text-sm font-medium text-[#0C1A21]">
                         First name
                       </label>
@@ -277,11 +308,11 @@ const Register: React.FC = () => {
                           setFirstName(e.target.value);
                           if (error) setError(null);
                         }}
-                        className="h-10 rounded-lg text-sm"
+                        className="h-10 w-full rounded-lg text-sm"
                         required
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <label htmlFor="reg-last" className="block text-sm font-medium text-[#0C1A21]">
                         Last name
                       </label>
@@ -295,7 +326,49 @@ const Register: React.FC = () => {
                           setLastName(e.target.value);
                           if (error) setError(null);
                         }}
-                        className="h-10 rounded-lg text-sm"
+                        className="h-10 w-full rounded-lg text-sm"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="min-w-0 space-y-1">
+                      <label htmlFor="reg-email" className="block text-sm font-medium text-[#0C1A21]">
+                        Email address
+                      </label>
+                      <Input
+                        id="reg-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        placeholder="name@example.com"
+                        className="h-10 w-full rounded-lg text-sm"
+                        required
+                      />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <label htmlFor="reg-phone" className="block text-sm font-medium text-[#0C1A21]">
+                        Phone number
+                      </label>
+                      <Input
+                        id="reg-phone"
+                        name="tel"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={phone}
+                        onChange={(e) => {
+                          setPhone(e.target.value);
+                          if (error) setError(null);
+                        }}
+                        placeholder="0801 234 5678"
+                        className="h-10 w-full rounded-lg text-sm"
                         required
                       />
                     </div>
@@ -321,14 +394,23 @@ const Register: React.FC = () => {
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-2 text-sm">
-                <div className="flex items-center gap-2 font-medium text-[#0C1A21]">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] px-3 py-2.5 text-sm">
+                <div className="min-w-0 flex items-start gap-2">
                   {selectedRoleOption && (
-                    <selectedRoleOption.icon size={15} strokeWidth={1.6} className="text-[#0B5F73]" />
+                    <selectedRoleOption.icon
+                      size={15}
+                      strokeWidth={1.6}
+                      className="mt-0.5 shrink-0 text-[#0B5F73]"
+                    />
                   )}
-                  <span>
-                    {firstName.trim()} {lastName.trim()} · {selectedRoleOption?.label || role}
-                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[#0C1A21]">
+                      {firstName.trim()} {lastName.trim()} · {selectedRoleOption?.label || role}
+                    </p>
+                    <p className="truncate text-xs text-[#465A63]">
+                      {email.trim()} · {phone.trim()}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -336,27 +418,10 @@ const Register: React.FC = () => {
                     setError(null);
                     setStep(1);
                   }}
-                  className="font-medium text-[#0B5F73] hover:underline"
+                  className="shrink-0 font-medium text-[#0B5F73] hover:underline"
                 >
                   Change
                 </button>
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="reg-email" className="block text-sm font-medium text-[#0C1A21]">
-                  Email address
-                </label>
-                <Input
-                  id="reg-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  className="h-10 rounded-lg text-sm"
-                  required
-                />
               </div>
 
               <div className="space-y-1.5">
@@ -371,9 +436,12 @@ const Register: React.FC = () => {
                     autoComplete="new-password"
                     minLength={8}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError(null);
+                    }}
                     placeholder="Enter your password (8+ characters)"
-                    className="h-10 rounded-lg pr-10 text-sm"
+                    className="h-10 w-full rounded-lg pr-10 text-sm"
                     required
                   />
                   <button
@@ -386,6 +454,27 @@ const Register: React.FC = () => {
                     {showPassword ? <EyeOff size={16} strokeWidth={1.6} /> : <Eye size={16} strokeWidth={1.6} />}
                   </button>
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="reg-confirm-password" className="block text-sm font-medium text-[#0C1A21]">
+                  Confirm password
+                </label>
+                <Input
+                  id="reg-confirm-password"
+                  name="confirm-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="Re-enter your password"
+                  className="h-10 w-full rounded-lg text-sm"
+                  required
+                />
               </div>
 
               <p className="text-sm leading-snug text-[#465A63]">
