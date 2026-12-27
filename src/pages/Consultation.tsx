@@ -14,11 +14,13 @@ import {
   Bot,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
   FileText,
   FlaskConical,
   Pill,
   Video,
 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { AppSpinner, PageLoader } from "@/components/ui/AppSpinner";
 import { useAuth } from "@/contexts/AuthContext";
 import { isUuid } from "@/services/api/consultation.service";
@@ -45,6 +47,7 @@ const Consultation = () => {
   const location = useLocation();
   const { user, profile, userRole } = useAuth();
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [notesDialogOpen, setNotesDialogOpen] = useState(false);
   const [showAiTranscript, setShowAiTranscript] = useState(false);
   const [excludeAiMessages, setExcludeAiMessages] = useState(false);
 
@@ -137,6 +140,17 @@ const Consultation = () => {
                   {session.aiTranscript.length}
                 </span>
               )}
+            </Button>
+          )}
+          {isDoctorUser && isUuid(session.consultationId) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setNotesDialogOpen(true)}
+              className="h-8 gap-1.5 border-border bg-white px-2.5 text-xs text-foreground sm:text-sm"
+            >
+              <ClipboardList size={15} strokeWidth={1.5} className="text-[#0B5F73]" />
+              Clinical notes
             </Button>
           )}
           {isDoctorUser && session.patientIdState && (
@@ -360,6 +374,55 @@ const Consultation = () => {
               className="h-9"
             >
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
+        <DialogContent className="max-w-xl gap-4 border-[#B7CCD3] bg-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-[#0C1A21]">
+              <ClipboardList size={18} strokeWidth={1.6} className="text-[#0B5F73]" />
+              Clinical notes
+            </DialogTitle>
+            <DialogDescription>
+              Private note for {session.patientName}
+              {isUuid(session.consultationId)
+                ? ` · #CS-${session.consultationId.slice(0, 6).toUpperCase()}`
+                : ""}
+              . Saved strictly to this consultation and shown in patient records.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <Textarea
+              value={session.clinicalNotes}
+              onChange={(e) => session.setClinicalNotes(e.target.value)}
+              placeholder="Enter assessment, differential diagnosis, examination findings, and follow-up plan..."
+              className="min-h-[180px] rounded-lg border-[#B7CCD3] text-sm"
+            />
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setNotesDialogOpen(false)}
+              className="h-9"
+            >
+              Close
+            </Button>
+            <Button
+              type="button"
+              disabled={session.isSavingNotes}
+              onClick={async () => {
+                const ok = await session.handleSaveClinicalNotes();
+                if (ok) setNotesDialogOpen(false);
+              }}
+              className="h-9"
+            >
+              {session.isSavingNotes ? "Saving..." : "Save notes"}
             </Button>
           </DialogFooter>
         </DialogContent>

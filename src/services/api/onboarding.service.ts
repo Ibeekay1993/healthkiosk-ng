@@ -38,6 +38,9 @@ export interface OnboardingFormState {
   medical_license?: string;
   years_experience?: number;
   hospital_affiliation?: string;
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_account_name?: string;
   pcn_license?: string;
   operating_hours?: string;
   lab_license?: string;
@@ -169,11 +172,24 @@ export const OnboardingService = {
         { onConflict: 'user_id' },
       );
 
-      // Best-effort save of hospital affiliation (requires 20261227180000 migration).
+      // Best-effort save of hospital affiliation and optional bank payout details.
+      const doctorExtras: Record<string, string> = {};
       if (formData.hospital_affiliation?.trim()) {
+        doctorExtras.hospital_affiliation = formData.hospital_affiliation.trim();
+      }
+      if (formData.bank_name?.trim()) {
+        doctorExtras.bank_name = formData.bank_name.trim();
+      }
+      if (formData.bank_account_number?.trim()) {
+        doctorExtras.bank_account_number = formData.bank_account_number.trim();
+      }
+      if (formData.bank_account_name?.trim()) {
+        doctorExtras.bank_account_name = formData.bank_account_name.trim();
+      }
+      if (Object.keys(doctorExtras).length > 0) {
         await supabase
           .from('doctors')
-          .update({ hospital_affiliation: formData.hospital_affiliation.trim() } as never)
+          .update(doctorExtras as never)
           .eq('user_id', userId);
       }
     } else if (userRole === 'Pharmacy Partner' || userRole === 'Laboratory Partner') {

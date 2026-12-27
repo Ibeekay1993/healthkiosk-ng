@@ -4,6 +4,7 @@ import { DateOfBirthField } from "@/components/ui/DateOfBirthField";
 import { HospitalAffiliationField } from "@/components/hospital/HospitalAffiliationField";
 import { StreetAddressField, type GeocodeResult } from "@/components/location/StreetAddressField";
 import { DOCTOR_SPECIALTIES } from "@/constants";
+import { NIGERIAN_BANKS } from "@/lib/nigerianBanks";
 import type {
   OnboardingFormState,
   OnboardingUploadedDoc,
@@ -259,6 +260,48 @@ export function OnboardingRoleSteps({
             onChange={(val) => onPatchFields({ hospital_affiliation: val })}
           />
         </FormField>
+        <div className="space-y-3 rounded-lg border border-[#B7CCD3] bg-[#F4F8F9] p-3.5">
+          <div>
+            <p className="text-sm font-medium text-[#0C1A21]">Payout bank details (optional)</p>
+            <p className="text-xs text-[#465A63]">
+              Add now for faster payouts, or fill this in later under Profile or Wallet.
+            </p>
+          </div>
+          <FormField label="Bank name">
+            <CustomSelect
+              options={NIGERIAN_BANKS.map((bank) => ({ value: bank, label: bank }))}
+              value={formData.bank_name || ""}
+              onChange={(val) => onSelectChange("bank_name", val)}
+              placeholder="Select bank"
+            />
+          </FormField>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Account number (10 digits)">
+              <input
+                name="bank_account_number"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="0123456789"
+                value={formData.bank_account_number || ""}
+                onChange={(e) =>
+                  onPatchFields({
+                    bank_account_number: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  })
+                }
+                className={fieldClass(false)}
+              />
+            </FormField>
+            <FormField label="Account name">
+              <input
+                name="bank_account_name"
+                placeholder="Name on bank account"
+                value={formData.bank_account_name || ""}
+                onChange={onChange}
+                className={fieldClass(false)}
+              />
+            </FormField>
+          </div>
+        </div>
         <NavButtons {...navProps} />
       </div>
     );

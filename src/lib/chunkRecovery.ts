@@ -1,5 +1,5 @@
 const RELOAD_STORAGE_KEY = "hk_last_auto_reload_at";
-const RELOAD_COOLDOWN_MS = 15_000;
+const RELOAD_COOLDOWN_MS = 60_000;
 
 export async function clearAppCachesAndWorkers(): Promise<void> {
   if (typeof window === "undefined") return;
@@ -8,12 +8,8 @@ export async function clearAppCachesAndWorkers(): Promise<void> {
       const keys = await window.caches.keys();
       await Promise.all(keys.map((key) => window.caches.delete(key)));
     }
-    if ("serviceWorker" in navigator) {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(registrations.map((reg) => reg.unregister()));
-    }
   } catch {
-    // Ignore storage/service-worker cleanup failures in restricted webviews
+    // Ignore cache cleanup failures in restricted webviews
   }
 }
 

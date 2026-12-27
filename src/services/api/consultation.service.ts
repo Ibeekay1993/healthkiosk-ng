@@ -41,6 +41,7 @@ export interface LoadedConsultation {
   aiRecommendedSpecialty: string | null;
   aiSeverity: string | null;
   aiTranscript: AiTranscriptEntry[];
+  clinicalNotes: string | null;
 }
 
 const UUID_REGEX =
@@ -81,6 +82,7 @@ export const ConsultationService = {
       consultation_fee: number | null;
       status: string | null;
       symptoms: string | null;
+      diagnosis?: string | null;
       payment_method: string | null;
       chat_transcript?: unknown;
       severity?: string | null;
@@ -183,7 +185,16 @@ export const ConsultationService = {
       aiRecommendedSpecialty: c.ai_triage_result?.recommendedSpecialty || null,
       aiSeverity: c.ai_triage_result?.severity || c.severity || null,
       aiTranscript,
+      clinicalNotes: typeof c.diagnosis === 'string' ? c.diagnosis : null,
     };
+  },
+
+  async saveClinicalNotes(consultationId: string, notes: string): Promise<void> {
+    const { error } = await supabase
+      .from('consultations')
+      .update({ diagnosis: notes })
+      .eq('id', consultationId);
+    if (error) throw error;
   },
 
   async findDoctorActiveConsultationId(userId: string): Promise<string | null> {

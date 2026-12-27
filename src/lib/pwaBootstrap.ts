@@ -1,6 +1,16 @@
 /**
  * PWA and App Shell Bootstrap (externalized for strict CSP 'script-src self')
+ * Never auto-reloads open tabs when a new service worker installs — users choose
+ * when to apply updates via the DeployVersionWatcher banner.
  */
+const USER_APPROVED_SW_RELOAD_FLAG = "__hkUserApprovedSwReload";
+
+export function approveServiceWorkerReload(): void {
+  if (typeof window !== "undefined") {
+    (window as unknown as Record<string, boolean>)[USER_APPROVED_SW_RELOAD_FLAG] = true;
+  }
+}
+
 export function initPwaBootstrap(): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
@@ -20,9 +30,12 @@ export function initPwaBootstrap(): void {
       navigator.serviceWorker
         .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .then((registration) => {
-          registration.update().catch((err) => {
-            console.warn("Service worker update check failed:", err);
-          });
+          // If an update is already waiting from an earlier visit, surface the banner quietly.
+          if (registration.waiting && navigator.serviceWorker.controller) {
+            window.dispatchEvent(
+              new CustomEvent("sw-update-available", { detail: registration }),
+            );
+          }
 
           registration.addEventListener("updatefound", () => {
             const newWorker = registration.installing;
@@ -45,7 +58,10 @@ export function initPwaBootstrap(): void {
 
       let refreshing = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (!refreshing) {
+        const userApproved = Boolean(
+          (window as unknown as Record<string, boolean>)[USER_APPROVED_SW_RELOAD_FLAG],
+        );
+        if (userApproved && !refreshing) {
           refreshing = true;
           window.location.reload();
         }

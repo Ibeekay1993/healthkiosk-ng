@@ -1,26 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
-import { useLocation } from "react-router-dom";
-import { recoverFromStaleChunk } from "@/lib/chunkRecovery";
+import { approveServiceWorkerReload } from "@/lib/pwaBootstrap";
 
 const BUILD_META_KEY = "healthkiosk-build-id";
-const RELOAD_COUNT_KEY = "healthkiosk-build-reload-count";
+const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000; // Check at most every 5 minutes
+const VISIBILITY_THROTTLE_MS = 60 * 1000;
 
 export function DeployVersionWatcher() {
   const [updateReady, setUpdateReady] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const waitingRegRef = useRef<ServiceWorkerRegistration | null>(null);
-  const location = useLocation();
-  const inLiveSession =
-    location.pathname.startsWith("/consultation") ||
-    location.pathname.startsWith("/video");
+  const lastCheckAtRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
 
-    const checkVersion = async () => {
+    const checkVersion = async (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastCheckAtRef.current < VISIBILITY_THROTTLE_MS) return;
+      lastCheckAtRef.current = now;
+
       try {
-        const response = await fetch(`/build-meta.json?t=${Date.now()}`, {
+        const response = await fetch(`/build-meta.json?t=${now}`, {
           cache: "no-store",
           headers: { "Cache-Control": "no-cache" },
         });
@@ -37,13 +38,9 @@ export function DeployVersionWatcher() {
           return;
         }
 
+        // Never forcibly reload the user's open page — show a calm non-blocking prompt instead.
         if (storedBuildId !== meta.buildId) {
           sessionStorage.setItem(BUILD_META_KEY, meta.buildId);
-          sessionStorage.removeItem(RELOAD_COUNT_KEY);
-          if (!inLiveSession) {
-            void recoverFromStaleChunk(false);
-            return;
-          }
           setDismissed(false);
           setUpdateReady(true);
         }
@@ -52,18 +49,18 @@ export function DeployVersionWatcher() {
       }
     };
 
-    void checkVersion();
+    void checkVersion(true);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        void checkVersion();
+        void checkVersion(false);
       }
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     const interval = window.setInterval(() => {
-      void checkVersion();
-    }, 120_000);
+      void checkVersion(false);
+    }, VERSION_CHECK_INTERVAL_MS);
 
     const handleSwUpdate = (event: Event) => {
       if (cancelled) return;
@@ -80,12 +77,13 @@ export function DeployVersionWatcher() {
       window.clearInterval(interval);
       window.removeEventListener("sw-update-available", handleSwUpdate);
     };
-  }, [inLiveSession]);
+  }, []);
 
   if (!updateReady || dismissed) return null;
 
   const handleRefresh = () => {
     const reg = waitingRegRef.current;
+    approveServiceWorkerReload();
     if (reg?.waiting) {
       reg.waiting.postMessage({ type: "SKIP_WAITING" });
     } else {
@@ -114,7 +112,7 @@ export function DeployVersionWatcher() {
             Update ready
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Refresh to load the latest release.
+            Refresh when convenient to load the latest release.
           </p>
         </div>
 

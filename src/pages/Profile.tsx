@@ -3,12 +3,14 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { nigeriaStates } from "@/lib/nigeria-states";
 import { DOCTOR_SPECIALTIES } from "@/constants";
+import { NIGERIAN_BANKS } from "@/lib/nigerianBanks";
 import {
   Building2,
   Calendar,
   FileText,
   FlaskConical,
   Heart,
+  Landmark,
   MapPin,
   Phone,
   Shield,
@@ -189,30 +191,58 @@ const ProfilePage: React.FC = () => {
           )}
 
           {userRole === "Doctor" && roleData && (
-            <EditableProfileCard
-              title="Practitioner credentials"
-              icon={Stethoscope}
-              onSave={handleUpdate}
-              initialData={roleData}
-              tableName="doctors"
-            >
-              <InfoRow
+            <>
+              <EditableProfileCard
+                title="Practitioner credentials"
                 icon={Stethoscope}
-                label="Specialization"
-                name="specialization"
-                type="select"
-                options={DOCTOR_SPECIALTIES}
-                disabled={Boolean(roleData.verified)}
-              />
-              <InfoRow
-                icon={FileText}
-                label="MDCN license number"
-                name="license_number"
-                disabled={Boolean(roleData.verified)}
-              />
-              <InfoRow icon={Calendar} label="Years of experience" name="years_of_experience" type="number" />
-              <InfoRow icon={Shield} label="Review status" name="status" disabled={true} />
-            </EditableProfileCard>
+                onSave={handleUpdate}
+                initialData={roleData}
+                tableName="doctors"
+              >
+                <InfoRow
+                  icon={Stethoscope}
+                  label="Specialization"
+                  name="specialization"
+                  type="select"
+                  options={DOCTOR_SPECIALTIES}
+                  disabled={Boolean(roleData.verified)}
+                />
+                <InfoRow
+                  icon={FileText}
+                  label="MDCN license number"
+                  name="license_number"
+                  disabled={Boolean(roleData.verified)}
+                />
+                <InfoRow icon={Calendar} label="Years of experience" name="years_of_experience" type="number" />
+                <InfoRow icon={Shield} label="Review status" name="status" disabled={true} />
+              </EditableProfileCard>
+
+              <EditableProfileCard
+                title="Payout bank details"
+                icon={Landmark}
+                onSave={handleUpdate}
+                initialData={roleData}
+                tableName="doctors"
+              >
+                <InfoRow
+                  icon={Landmark}
+                  label="Bank name"
+                  name="bank_name"
+                  type="select"
+                  options={[...NIGERIAN_BANKS]}
+                />
+                <InfoRow
+                  icon={FileText}
+                  label="Account number (10 digits)"
+                  name="bank_account_number"
+                />
+                <InfoRow
+                  icon={User}
+                  label="Account name"
+                  name="bank_account_name"
+                />
+              </EditableProfileCard>
+            </>
           )}
 
           {(userRole === "Pharmacy Partner" || userRole === "Laboratory Partner") && roleData && (

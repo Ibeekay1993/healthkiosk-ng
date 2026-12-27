@@ -7,7 +7,7 @@
    - Immediate skipWaiting + clients.claim on update, purging prior caches
    ===================================================================== */
 
-const SW_VERSION = "healthkiosk-sw-v4";
+const SW_VERSION = "healthkiosk-sw-v5";
 const STATIC_CACHE = SW_VERSION + "-static";
 
 const IMMUTABLE_EXTENSIONS = [".js", ".mjs", ".woff2", ".woff", ".ttf"];
@@ -20,7 +20,10 @@ const NETWORK_NO_CACHE_URLS = [
 ];
 
 self.addEventListener("install", () => {
-  self.skipWaiting();
+  // Only activate immediately on first install; never hijack an active tab mid-session.
+  if (!self.registration.active) {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

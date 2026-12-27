@@ -1,8 +1,18 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Activity, CheckCircle2, FlaskConical, MessageSquare, Pill } from "lucide-react";
+import {
+  Activity,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
+  FlaskConical,
+  MessageSquare,
+  Pill,
+} from "lucide-react";
 import { AppSpinner } from "@/components/ui/AppSpinner";
 import { StatusBadge } from "@/components/clinical/StatusBadge";
 import { EmptyState } from "@/components/clinical/EmptyState";
@@ -47,6 +57,7 @@ export function ReportsRecordTabs({
   onSaveLabReport,
 }: ReportsRecordTabsProps) {
   const navigate = useNavigate();
+  const [expandedConsultId, setExpandedConsultId] = useState<string | null>(null);
 
   if (activeTab === "consults") {
     return (
@@ -64,28 +75,88 @@ export function ReportsRecordTabs({
             onAction={!isClinicianOrPartner ? () => navigate("/chat") : undefined}
           />
         ) : (
-          consults.map((c) => (
-            <Card
-              key={c.id}
-              onClick={() => navigate("/consultation", { state: { consultationId: c.id } })}
-              className="cursor-pointer border border-[#B7CCD3] bg-white p-4 shadow-none transition-colors hover:border-[#0B5F73]"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="font-mono text-sm font-medium text-[#465A63]">
-                    #CS-{c.id.slice(0, 6).toUpperCase()} · {new Date(c.created_at).toLocaleDateString()}
-                  </p>
-                  <h3 className="mt-1 text-base font-medium text-[#0C1A21]">
-                    {c.symptoms || "General clinical consultation"}
-                  </h3>
+          consults.map((c) => {
+            const expanded = expandedConsultId === c.id;
+            const hasNote = Boolean(c.diagnosis && c.diagnosis.trim());
+            return (
+              <Card
+                key={c.id}
+                className="overflow-hidden border border-[#B7CCD3] bg-white shadow-none transition-colors hover:border-[#0B5F73]"
+              >
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setExpandedConsultId(expanded ? null : c.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setExpandedConsultId(expanded ? null : c.id);
+                    }
+                  }}
+                  className="flex cursor-pointer items-start justify-between gap-4 p-4"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-sm font-medium text-[#465A63]">
+                        #CS-{c.id.slice(0, 6).toUpperCase()} · {new Date(c.created_at).toLocaleDateString()}
+                      </p>
+                      {hasNote && (
+                        <span className="inline-flex items-center gap-1 rounded border border-[#B7CCD3] bg-[#F4F8F9] px-1.5 py-0.5 text-[11px] font-medium text-[#0B5F73]">
+                          <ClipboardList size={11} />
+                          Notes
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 text-base font-medium text-[#0C1A21]">
+                      {c.symptoms || "General clinical consultation"}
+                    </h3>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <StatusBadge
+                      tone={c.status === "completed" ? "active" : "pending"}
+                      label={c.status}
+                    />
+                    {expanded ? (
+                      <ChevronUp size={16} className="text-[#465A63]" />
+                    ) : (
+                      <ChevronDown size={16} className="text-[#465A63]" />
+                    )}
+                  </div>
                 </div>
-                <StatusBadge
-                  tone={c.status === "completed" ? "active" : "pending"}
-                  label={c.status}
-                />
-              </div>
-            </Card>
-          ))
+
+                {expanded && (
+                  <div className="space-y-3 border-t border-[#B7CCD3] bg-[#F4F8F9] p-4">
+                    <div>
+                      <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[#0B5F73]">
+                        <ClipboardList size={13} strokeWidth={1.6} />
+                        Clinical notes
+                      </p>
+                      {hasNote ? (
+                        <p className="whitespace-pre-wrap break-words rounded-md border border-[#B7CCD3] bg-white p-3 text-sm leading-relaxed text-[#0C1A21]">
+                          {c.diagnosis}
+                        </p>
+                      ) : (
+                        <p className="text-sm text-[#465A63]">
+                          No clinical notes saved for this consultation yet.
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex justify-end">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate("/consultation", { state: { consultationId: c.id } })}
+                        className="h-8 border-[#B7CCD3] bg-white text-xs text-[#0B5F73] hover:border-[#0B5F73]"
+                      >
+                        <MessageSquare size={13} className="mr-1.5" />
+                        Open consultation room
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </Card>
+            );
+          })
         )}
       </div>
     );

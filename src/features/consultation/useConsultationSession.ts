@@ -77,6 +77,8 @@ export function useConsultationSession({
   const [aiSeverity, setAiSeverity] = useState<string | null>(null);
   const [isSummarizingAi, setIsSummarizingAi] = useState(false);
   const [aiTranscript, setAiTranscript] = useState<AiTranscriptEntry[]>([]);
+  const [clinicalNotes, setClinicalNotes] = useState("");
+  const [isSavingNotes, setIsSavingNotes] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const seenMessageIdsRef = useRef<Set<string>>(new Set());
 
@@ -96,6 +98,7 @@ export function useConsultationSession({
       setAiRecommendedSpecialty(loaded.aiRecommendedSpecialty);
       setAiSeverity(loaded.aiSeverity);
       setAiTranscript(loaded.aiTranscript);
+      setClinicalNotes(loaded.clinicalNotes || "");
       if (loaded.paymentMethod) setSelectedPaymentRail(loaded.paymentMethod);
       if (loaded.patientName) setPatientName(loaded.patientName);
       if (loaded.patientId) setPatientIdState(loaded.patientId);
@@ -576,6 +579,28 @@ export function useConsultationSession({
     }
   };
 
+  const handleSaveClinicalNotes = async (): Promise<boolean> => {
+    if (!isUuid(consultationId) || isSavingNotes) return false;
+    setIsSavingNotes(true);
+    try {
+      await ConsultationService.saveClinicalNotes(consultationId, clinicalNotes.trim());
+      toast({
+        title: "Clinical notes saved",
+        description: "Attached strictly to this consultation and patient record.",
+      });
+      return true;
+    } catch (err: unknown) {
+      toast({
+        title: "Could not save clinical notes",
+        description: err instanceof Error ? err.message : "Please retry.",
+        variant: "destructive",
+      });
+      return false;
+    } finally {
+      setIsSavingNotes(false);
+    }
+  };
+
   return {
     messages,
     input,
@@ -594,6 +619,9 @@ export function useConsultationSession({
     aiSeverity,
     aiTranscript,
     isSummarizingAi,
+    clinicalNotes,
+    setClinicalNotes,
+    isSavingNotes,
     selectedPaymentRail,
     setSelectedPaymentRail,
     isConfirmingDone,
@@ -601,6 +629,7 @@ export function useConsultationSession({
     messagesEndRef,
     handleDoctorHandoff,
     handleGenerateAiSummary,
+    handleSaveClinicalNotes,
     handleSend,
     handleDoctorComplete,
     handleConfirmDone,

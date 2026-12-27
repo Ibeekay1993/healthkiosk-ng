@@ -11,6 +11,7 @@ export interface ConsultRecordItem {
   id: string;
   created_at: string;
   symptoms: string | null;
+  diagnosis: string | null;
   status: string;
 }
 
@@ -231,7 +232,7 @@ export const ReportsService = {
     const [consultsRes, vitalsRes, prescriptionsRes, labsRes] = await Promise.all([
       supabase
         .from("consultations")
-        .select("id, created_at, symptoms, status")
+        .select("id, created_at, symptoms, diagnosis, status")
         .eq("patient_id", targetPatientId)
         .order("created_at", { ascending: false }),
       supabase
