@@ -44,7 +44,6 @@ export interface RoleNavigationConfig {
 
 const SHARED_ACCOUNT_LINKS: NavLinkItem[] = [
   { label: 'Plans & HMO', path: '/subscription', icon: Shield },
-  { label: 'Price list', path: '/pricing', icon: DollarSign },
   { label: 'Profile', path: '/profile', icon: User },
   { label: 'Mobile app', path: '/download', icon: Download },
 ];
@@ -81,6 +80,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigationConfig> = {
       { label: 'Consult room', path: '/consultation', icon: Stethoscope },
       { label: 'Schedule', path: '/dashboards/doctor/schedule', icon: Calendar },
       { label: 'Patient records', path: '/reports', icon: FileText },
+      { label: 'Tariff guide', path: '/pricing', icon: DollarSign },
       { label: 'Wallet', path: '/dashboards/doctor/wallet', icon: Wallet },
     ],
     secondaryLinks: SHARED_ACCOUNT_LINKS,
@@ -99,6 +99,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigationConfig> = {
     primaryLinks: [
       { label: 'Overview', path: '/dashboards/pharmacy', icon: LayoutDashboard, matchExact: true },
       { label: 'Rx orders', path: '/prescriptions', icon: ClipboardList },
+      { label: 'Tariff guide', path: '/pricing', icon: DollarSign },
       { label: 'Network map', path: '/find-kiosk', icon: MapPin },
       { label: 'Ledger', path: '/dashboards/pharmacy/wallet', icon: Wallet },
     ],
@@ -119,6 +120,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigationConfig> = {
       { label: 'Overview', path: '/dashboards/lab', icon: LayoutDashboard, matchExact: true },
       { label: 'Test requests', path: '/prescriptions', icon: FlaskConical },
       { label: 'Results & PDF', path: '/reports', icon: FileText },
+      { label: 'Tariff guide', path: '/pricing', icon: DollarSign },
       { label: 'Ledger', path: '/dashboards/lab/wallet', icon: Wallet },
     ],
     secondaryLinks: SHARED_ACCOUNT_LINKS,
@@ -177,6 +179,7 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigationConfig> = {
       { label: 'User directory', path: '/dashboards/admin/users', icon: Users },
       { label: 'Approvals', path: '/dashboards/admin/approvals', icon: CheckSquare },
       { label: 'Financials', path: '/dashboards/admin/finance', icon: DollarSign },
+      { label: 'Tariff guide', path: '/pricing', icon: FileText },
       { label: 'Security logs', path: '/dashboards/admin/security', icon: Shield },
       { label: 'Settings', path: '/dashboards/admin/settings', icon: Settings },
     ],
@@ -189,7 +192,6 @@ export const ROLE_NAVIGATION: Record<UserRole, RoleNavigationConfig> = {
 };
 
 export const PUBLIC_NAV_LINKS: NavLinkItem[] = [
-  { label: 'Price list', path: '/pricing', icon: DollarSign },
   { label: 'Care stations', path: '/find-kiosk', icon: MapPin },
   { label: 'Mobile app', path: '/download', icon: Download },
 ];

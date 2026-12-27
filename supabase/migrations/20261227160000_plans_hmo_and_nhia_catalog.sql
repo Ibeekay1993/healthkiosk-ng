@@ -22,9 +22,20 @@ create index if not exists idx_tariff_items_description_lower
 alter table public.tariff_items enable row level security;
 
 drop policy if exists "Anyone reads active tariff items" on public.tariff_items;
-create policy "Anyone reads active tariff items" on public.tariff_items
-  for select to anon, authenticated
-  using (is_active = true or public.is_admin_user());
+drop policy if exists "Authorized roles read active tariff items" on public.tariff_items;
+create policy "Authorized roles read active tariff items" on public.tariff_items
+  for select to authenticated
+  using (
+    public.is_admin_user()
+    or (
+      is_active = true
+      and exists (
+        select 1 from public.profiles p
+        where p.id = auth.uid()
+          and p.role in ('Doctor', 'Pharmacy Partner', 'Laboratory Partner', 'Admin')
+      )
+    )
+  );
 
 drop policy if exists "Admins manage tariff items" on public.tariff_items;
 create policy "Admins manage tariff items" on public.tariff_items

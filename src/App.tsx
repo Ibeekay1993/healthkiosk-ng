@@ -84,7 +84,6 @@ const App: React.FC = () => {
             <Route path="/download" element={<DownloadApp />} />
             <Route path="/install" element={<DownloadApp />} />
             <Route path="/apps" element={<DownloadApp />} />
-            <Route path="/pricing" element={<PricingCatalog />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfService />} />
 
@@ -92,6 +91,7 @@ const App: React.FC = () => {
             <Route path="/app/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/app/profile" element={<ProtectedRoute><Navigate to="/profile" replace /></ProtectedRoute>} />
             <Route path="/subscription" element={<ProtectedRoute><Subscription /></ProtectedRoute>} />
+            <Route path="/pricing" element={<ProtectedRoute allowedRoles={["Doctor", "Pharmacy Partner", "Laboratory Partner", "Admin"]}><PricingCatalog /></ProtectedRoute>} />
             <Route path="/vitals" element={<ProtectedRoute><Vitals /></ProtectedRoute>} />
             <Route path="/video" element={<ProtectedRoute><Video /></ProtectedRoute>} />
             <Route path="/pre-consultation" element={<ProtectedRoute><PreConsultationForm /></ProtectedRoute>} />

@@ -87,9 +87,6 @@ const Home: React.FC = () => {
           <h2 className="text-lg font-medium tracking-tight text-[#0C1A21] sm:text-xl">
             Choose your workspace
           </h2>
-          <Link to="/pricing" className="text-xs font-medium text-[#0B5F73] hover:underline sm:text-sm">
-            View prices
-          </Link>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
@@ -166,7 +163,6 @@ const Home: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-4">
             <Link to="/find-kiosk" className="hover:text-[#0B5F73]">Care stations</Link>
-            <Link to="/pricing" className="hover:text-[#0B5F73]">Price list</Link>
             <Link to="/download" className="hover:text-[#0B5F73]">Mobile app</Link>
             <Link to="/privacy" className="hover:text-[#0B5F73]">Privacy</Link>
             <Link to="/terms" className="hover:text-[#0B5F73]">Terms</Link>
